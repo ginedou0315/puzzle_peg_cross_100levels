@@ -1,0 +1,95 @@
+import { render, screen, fireEvent } from "@testing-library/react";
+import App from "./App";
+import { levels, worlds } from "./levelsData";
+import { analyze, findHint } from "./lib/pegSolver.mjs";
+import { getHint, stepsBackToSolution } from "./lib/hints";
+import { loadProgress } from "./lib/storage";
+
+beforeEach(() => localStorage.clear());
+
+describe("level data", () => {
+  test("level 1 has 3 pegs; ids are sequential; worlds cover every level", () => {
+    expect(levels.length).toBeGreaterThanOrEqual(100);
+    expect(levels[0].boardSetup.flat().filter((v) => v === 2).length).toBe(3);
+    expect(worlds[worlds.length - 1].to).toBe(levels.length);
+    levels.forEach((l, i) => expect(l.id).toBe(i + 1));
+  });
+
+  test("every stored solution is legal and reaches the target", () => {
+    for (const l of levels) {
+      const b = l.boardSetup.map((r) => [...r]);
+      for (const { from, over, to } of l.solution) {
+        expect([b[from[0]][from[1]], b[over[0]][over[1]], b[to[0]][to[1]]]).toEqual([2, 2, 1]);
+        b[from[0]][from[1]] = 1; b[over[0]][over[1]] = 1; b[to[0]][to[1]] = 2;
+      }
+      expect(b.flat().filter((v) => v === 2).length).toBe(l.targetPegsRemaining);
+    }
+  });
+});
+
+describe("solver + hints", () => {
+  test("solves a small cross", () => {
+    expect(analyze(levels[10].boardSetup).solved).toBe(true); // a mid-size board
+  });
+  test("detects an unsolvable position", () => {
+    expect(findHint([[2, 1, 1, 2, 1, 1, 2]]).status).toBe("dead-end");
+  });
+  test("hint on a fresh level is the first stored move", () => {
+    const l = levels[50];
+    expect(getHint(l, l.boardSetup).move).toEqual(l.solution[0]);
+  });
+});
+
+describe("hints on big boards", () => {
+  test("peg counts never decrease and keep growing", () => {
+    const pegs = levels.map((l) => l.boardSetup.flat().filter((v) => v === 2).length);
+    pegs.forEach((n, i) => i && expect(n).toBeGreaterThanOrEqual(pegs[i - 1]));
+    expect(pegs[0]).toBe(3);
+    expect(Math.max(...pegs)).toBeGreaterThanOrEqual(30);
+    expect(pegs[pegs.length - 1]).toBeGreaterThan(pegs[Math.floor(pegs.length / 2)]);
+  });
+  test("tells the player how many undos return to the winning line", () => {
+    const l = levels[levels.length - 5];
+    const b1 = l.boardSetup.map((r) => [...r]);
+    const m = l.solution[0];
+    const b2 = b1.map((r) => [...r]);
+    b2[m.from[0]][m.from[1]] = 1; b2[m.over[0]][m.over[1]] = 1; b2[m.to[0]][m.to[1]] = 2;
+    expect(stepsBackToSolution(l, [b1])).toBe(1);
+    expect(stepsBackToSolution(l, [])).toBe(0);
+  });
+});
+
+describe("progress", () => {
+  test("an old v1 save does not crash the new level set", () => {
+    localStorage.setItem("pegPuzzleCross_currentLevelIndex", "5");
+    const p = loadProgress();
+    expect(p.lastLevel).toBeGreaterThanOrEqual(0);
+    expect(p.lastLevel).toBeLessThan(levels.length);
+  });
+});
+
+describe("app", () => {
+  test("starts on level 1 and opens the level map", () => {
+    render(<App />);
+    expect(screen.getByText(/Level 1:/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /Levels/ })[0]);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Level 2, .*locked/)).toBeDisabled();
+  });
+
+  test("solving level 1 with its stored solution awards 3 stars and unlocks level 2", () => {
+    render(<App />);
+    const board = levels[0].boardSetup;
+    const playable = [];
+    board.forEach((row, r) => row.forEach((v, c) => v !== 0 && playable.push(`${r},${c}`)));
+    const grid = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+    const cellAt = ([r, c]) => grid()[playable.indexOf(`${r},${c}`)];
+    for (const { from, to } of levels[0].solution) {
+      fireEvent.click(cellAt(from));
+      fireEvent.click(cellAt(to));
+    }
+    expect(screen.getByText(/Level 1 Complete!/)).toBeInTheDocument();
+    expect(screen.getByLabelText("3 of 3 stars")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("pegPuzzleCross_progress_v2")).stars[1]).toBe(3);
+  });
+});

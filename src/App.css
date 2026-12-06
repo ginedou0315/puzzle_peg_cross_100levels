@@ -1,0 +1,686 @@
+/* src/App.css */
+
+/* Define Color Palette and Global Styles */
+:root {
+  --page-bg: #e0f7fa; /* Light Cyan - Page Background */
+  --container-bg: #ffffff; /* White - Main App Container */
+  --container-shadow: rgba(44, 62, 80, 0.15); /* Softer Shadow */
+  --title-color: #00796b; /* Dark Teal - Game Title */
+  --text-color: #424242; /* Dark Gray - General Text */
+  --text-secondary-color: #757575; /* Medium Gray - Descriptions, less important text */
+
+  --board-bg: #a1887f; /* Earthy Brown - Board Background Grid */
+  --board-border: #795548; /* Darker Brown - Board Border */
+  --cell-non-playable-bg: #d7ccc8; /* Light Brownish Gray - Non-playable Cell */
+  --cell-empty-hole-bg: #efebe9; /* Very Light Brown/Off-white - Empty Hole BG */
+  --cell-empty-hole-border: #bcaaa4; /* Slightly Darker Brownish Gray - Empty Hole Border */
+  --cell-empty-hole-hover-bg: #d7ccc8; /* Hover for empty hole */
+
+  --peg-color: #ff7043; /* Deep Orange/Coral - Pegs */
+  --peg-shadow: rgba(0, 0, 0, 0.2);
+  --peg-selected-color: #ec407a; /* Vibrant Pink - Selected Peg */
+  --peg-selected-transform: scale(1.15);
+
+  --button-text-color: #ffffff;
+  --button-primary-bg: #26a69a; /* Teal - Primary Buttons like Next Level, Buy */
+  --button-primary-hover-bg: #00897b; /* Darker Teal */
+  --button-secondary-bg: #80cbc4; /* Light Teal - Reset, Undo */
+  --button-secondary-hover-bg: #4db6ac; /* Medium Teal */
+  --button-disabled-bg: #bdbdbd; /* Gray - Disabled Buttons */
+  --button-disabled-text-color: #757575;
+
+  --feedback-success-bg: #c8e6c9; /* Light Green */
+  --feedback-success-text: #2e7d32; /* Dark Green */
+  --feedback-error-bg: #ffcdd2; /* Light Pink */
+  --feedback-error-text: #c62828; /* Dark Red */
+  --feedback-info-bg: #b3e5fc; /* Light Blue */
+  --feedback-info-text: #0277bd; /* Dark Blue */
+
+  --level-selector-bg: #eceff1; /* Light Blue Gray - Level Selector BG */
+  --level-selector-border: #b0bec5;
+  --level-selector-focus-border: var(--button-primary-bg);
+
+  --info-box-bg: #f5f5f5; /* Lighter Gray - Game Info Box */
+  --info-box-border: #e0e0e0;
+  --info-box-title-color: var(--title-color);
+
+  --modal-overlay-bg: rgba(0, 0, 0, 0.65);
+  --modal-content-bg: var(--container-bg);
+  --modal-title-color: var(--title-color);
+}
+
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background-color: var(--page-bg);
+  color: var(--text-color);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  margin: 0;
+  padding: 20px 0; /* Add some padding top and bottom */
+  box-sizing: border-box;
+}
+
+.app-container {
+  background-color: rgb(207, 235, 115);
+  padding: 25px 30px;
+  border-radius: 12px;
+  box-shadow: 0 8px 25px var(--container-shadow);
+  text-align: center;
+  width: 90%;
+  max-width: 700px;
+}
+
+.game-title {
+  color: var(--title-color);
+  margin-bottom: 25px;
+  font-size: 2.2em;
+  font-weight: 600;
+}
+
+.game-area {
+  margin-bottom: 20px;
+}
+
+/* --- Board and Cells --- */
+.board {
+  display: grid;
+  margin: 25px auto;
+  border: 3px solid var(--board-border);
+  background-color: blue;
+  width: fit-content;
+  border-radius: 8px; /* Slightly rounded board */
+  padding: 5px; /* Padding inside the border before cells start */
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.cell {
+  width: 50px;
+  height: 50px;
+  /* border: 1px solid var(--board-border); Remove individual cell borders if board has padding */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  box-sizing: border-box;
+  border-radius: 4px; /* Slightly rounded cells */
+}
+
+.cell.non-playable {
+  background-color: var(--cell-non-playable-bg);
+  cursor: default;
+  /* To make them less prominent, we can reduce their opacity or blend them */
+  /* visibility: hidden; */ /* Or this if you want them gone */
+}
+
+.cell.empty-hole {
+  background-color: transparent; /* Hole is part of the board bg */
+  margin: 5px; /* Space around the hole visual */
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px dashed var(--cell-empty-hole-border);
+  background-clip: padding-box; /* Ensure background doesn't spill under border */
+  position: relative; /* For pseudo-elements if needed for depth */
+}
+.cell.empty-hole:hover {
+  background-color: var(--cell-empty-hole-hover-bg);
+  border-style: solid;
+}
+
+.cell.has-peg {
+  background-color: transparent; /* Cell itself is transparent */
+  border-color: transparent;
+}
+
+.peg {
+  width: 36px; /* Slightly smaller than hole space */
+  height: 36px;
+  background-color: var(--peg-color);
+  border-radius: 50%;
+  box-shadow: 0 3px 6px var(--peg-shadow), inset 0 -2px 3px rgba(0, 0, 0, 0.15); /* More 3D */
+  transition: transform 0.15s ease-out, background-color 0.2s;
+  cursor: grab;
+}
+.cell.selected .peg {
+  background-color: var(--peg-selected-color);
+  transform: var(--peg-selected-transform);
+  box-shadow: 0 0 10px var(--peg-selected-color), 0 3px 8px var(--peg-shadow); /* Glow effect */
+  cursor: grabbing;
+}
+
+/* --- Game Info Box --- */
+.game-info {
+  background-color: var(--info-box-bg);
+  padding: 15px 20px;
+  border-radius: 8px;
+  margin-bottom: 25px;
+  border: 1px solid var(--info-box-border);
+  text-align: center;
+}
+.game-info h2 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  color: var(--info-box-title-color);
+  font-size: 1.5em;
+  border-bottom: 1px solid var(--info-box-border);
+  padding-bottom: 8px;
+}
+.game-info p {
+  margin: 10px 0;
+  font-size: 1.1em;
+  color: var(--text-secondary-color);
+}
+.game-info p strong {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+/* --- Buttons --- */
+.game-controls button,
+.modal-actions button {
+  color: var(--button-text-color);
+  border: none;
+  padding: 12px 22px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 1em;
+  font-weight: 500;
+  margin: 5px;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+  letter-spacing: 0.5px;
+}
+.game-controls button:hover:not(:disabled),
+.modal-actions button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.game-controls button {
+  /* Default for reset, undo */
+  background-color: var(--button-secondary-bg);
+}
+.game-controls button:hover:not(:disabled) {
+  background-color: var(--button-secondary-hover-bg);
+}
+
+/* Specifically for Next Level, or primary action buttons in modal */
+.game-controls button:nth-of-type(3), /* Assuming Next Level is 3rd */
+.modal-actions .button-primary {
+  background-color: var(--button-primary-bg);
+}
+.game-controls button:nth-of-type(3):hover:not(:disabled),
+.modal-actions .button-primary:hover:not(:disabled) {
+  background-color: var(--button-primary-hover-bg);
+}
+
+.game-controls button:disabled,
+.modal-actions button:disabled {
+  background-color: var(--button-disabled-bg);
+  color: var(--button-disabled-text-color);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* --- Feedback Messages --- */
+.feedback-message {
+  margin-top: 20px;
+  padding: 12px 15px;
+  border-radius: 6px;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+.feedback-message.success {
+  background-color: var(--feedback-success-bg);
+  color: var(--feedback-success-text);
+  border-color: var(--feedback-success-text);
+}
+.feedback-message.error {
+  background-color: var(--feedback-error-bg);
+  color: var(--feedback-error-text);
+  border-color: var(--feedback-error-text);
+}
+.feedback-message.info {
+  background-color: var(--feedback-info-bg);
+  color: var(--feedback-info-text);
+  border-color: var(--feedback-info-text);
+}
+
+/* --- Level Selector --- */
+.level-selector {
+  margin-bottom: 25px;
+  padding: 12px 15px;
+  background-color: var(--level-selector-bg);
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--level-selector-border);
+}
+.level-selector label {
+  font-weight: 600;
+  color: var(--text-color);
+}
+.level-selector select {
+  padding: 10px 15px;
+  border-radius: 6px;
+  border: 1px solid var(--level-selector-border);
+  font-size: 1em;
+  background-color: white;
+  cursor: pointer;
+  min-width: 200px;
+  color: var(--text-color);
+}
+.level-selector select:focus {
+  outline: none;
+  border-color: var(--level-selector-focus-border);
+  box-shadow: 0 0 0 3px rgba(var(--level-selector-focus-border), 0.2); /* Use RGB if var is hex */
+}
+
+/* --- Modal --- */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--modal-overlay-bg);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  padding: 15px;
+}
+.modal-content {
+  background-color: var(--modal-content-bg);
+  padding: 30px 35px;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  text-align: center;
+  width: 90%;
+  max-width: 450px;
+}
+.modal-content h3 {
+  margin-top: 0;
+  margin-bottom: 15px;
+  color: var(--modal-title-color);
+  font-size: 1.6em;
+}
+.modal-content p {
+  margin-bottom: 15px;
+  color: var(--text-secondary-color);
+  line-height: 1.6;
+  font-size: 1.05em;
+}
+.modal-actions {
+  display: flex;
+  justify-content: space-around;
+  margin-top: 25px;
+  gap: 10px; /* Add gap for buttons in modal */
+}
+
+/* --- All Levels Complete Screen --- */
+.all-levels-complete {
+  padding: 30px;
+  text-align: center;
+}
+.all-levels-complete h1 {
+  color: var(--title-color);
+  font-size: 2.5em;
+  margin-bottom: 15px;
+}
+.all-levels-complete p {
+  font-size: 1.2em;
+  color: var(--text-secondary-color);
+  margin-bottom: 25px;
+}
+.all-levels-complete button {
+  /* Play Again button */
+  background-color: var(--button-primary-bg);
+  color: var(--button-text-color);
+}
+.all-levels-complete button:hover {
+  background-color: var(--button-primary-hover-bg);
+}
+
+/* --- Footer Text --- */
+footer p {
+  margin-top: 25px;
+  font-size: 0.9em;
+  color: var(--text-secondary-color);
+}
+footer p small {
+  font-size: 0.85em;
+}
+.powerup-controls {
+  margin-bottom: 15px;
+  display: flex;
+  justify-content: center;
+}
+
+.hammer-button {
+  background-color: #ff9800; /* Orange for hammer */
+  color: white;
+  padding: 10px 18px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  font-size: 1em;
+  font-weight: 500;
+  transition: background-color 0.2s, box-shadow 0.2s;
+  display: flex; /* If using an icon */
+  align-items: center; /* If using an icon */
+  gap: 8px; /* If using an icon */
+}
+.hammer-button:hover:not(:disabled) {
+  background-color: #f57c00; /* Darker orange */
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
+}
+.hammer-button.active {
+  background-color: #e65100; /* Even darker, active state */
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.hammer-button:disabled {
+  background-color: var(--button-disabled-bg);
+  color: var(--button-disabled-text-color);
+  cursor: not-allowed;
+}
+.hammer-button img {
+  /* If using an img icon */
+  width: 20px;
+  height: 20px;
+}
+
+/* Visual feedback when hammer mode is active */
+.game-area.hammer-mode-active.board {
+  box-shadow: 0 0 15px var(--peg-selected-color);
+}
+.game-area.hammer-mode-active .cell.has-peg .peg {
+  cursor: crosshair; /* Change cursor over pegs in hammer mode */
+  /* Optional: Pulsing animation or border on targetable pegs */
+  /* animation: pulse-hammer-target 1.5s infinite; */
+}
+.game-area.hammer-mode-active .cell.hammer-targetable .peg:hover {
+  outline: 3px solid var(--peg-selected-color); /* Highlight peg on hover in hammer mode */
+  transform: scale(1.1);
+}
+
+/* Optional pulse animation for targetable pegs */
+@keyframes pulse-hammer-target {
+  0% {
+    box-shadow: 0 3px 6px var(--peg-shadow),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.15),
+      0 0 0 0 rgba(var(--peg-selected-color-rgb, 236, 64, 122), 0.7);
+  } /* Add RGB fallback for selected color */
+  70% {
+    box-shadow: 0 3px 6px var(--peg-shadow),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.15),
+      0 0 0 10px rgba(var(--peg-selected-color-rgb, 236, 64, 122), 0);
+  }
+  100% {
+    box-shadow: 0 3px 6px var(--peg-shadow),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.15),
+      0 0 0 0 rgba(var(--peg-selected-color-rgb, 236, 64, 122), 0);
+  }
+}
+
+/* =====================================================================
+   v2 additions: responsive board, level map, hints, stars, animations
+   ===================================================================== */
+
+/* --- Responsive board: cell size comes from Board.js (--cell) --- */
+.board { padding: 5px; max-width: 100%; box-sizing: content-box; touch-action: manipulation; }
+.cell { width: var(--cell, 50px); height: var(--cell, 50px); -webkit-tap-highlight-color: transparent; }
+.cell.empty-hole {
+  width: calc(var(--cell, 50px) * 0.8);
+  height: calc(var(--cell, 50px) * 0.8);
+  margin: calc(var(--cell, 50px) * 0.1);
+}
+.peg { width: calc(var(--cell, 50px) * 0.72); height: calc(var(--cell, 50px) * 0.72); animation: peg-pop 0.18s ease-out; }
+@keyframes peg-pop { from { transform: scale(0.4); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+.cell:focus-visible { outline: 3px solid var(--peg-selected-color); outline-offset: 1px; }
+
+/* --- Header / footer --- */
+.loading-screen { display: flex; justify-content: center; align-items: center; min-height: 40vh; font-size: 1.4em; }
+.game-title { margin-bottom: 12px; font-size: clamp(1.4em, 5vw, 2.2em); }
+.header-actions { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; }
+.map-button, .sound-button {
+  background: var(--button-primary-bg); color: var(--button-text-color); border: none; border-radius: 6px;
+  padding: 8px 14px; font-size: 0.95em; cursor: pointer; min-height: 40px;
+}
+.map-button:hover, .sound-button:hover { background: var(--button-primary-hover-bg); }
+.link-button { background: none; border: none; color: #c62828; text-decoration: underline; cursor: pointer; font-size: 0.85em; }
+.world-label { margin: 0 0 4px; font-size: 0.8em; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary-color); }
+footer { margin-top: 20px; font-size: 0.85em; }
+
+/* --- Buttons: comfortable touch targets --- */
+.game-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.game-controls button, .powerup-controls button { min-height: 42px; }
+.powerup-controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.game-controls .button-primary { background: var(--button-primary-bg); color: var(--button-text-color); }
+
+/* --- Hint highlight --- */
+.cell.hint-from .peg { box-shadow: 0 0 0 4px #ffd54f, 0 0 14px 4px #ffca28; animation: hint-pulse 1s ease-in-out infinite; }
+.cell.hint-to { border: 3px solid #ffca28 !important; border-style: solid !important; animation: hint-pulse 1s ease-in-out infinite; }
+@keyframes hint-pulse { 50% { transform: scale(1.08); } }
+
+/* --- Feedback: warning variant (dead-end notice) --- */
+.feedback-message.warning { background: #fff3cd; color: #8a6100; }
+
+/* --- Win banner --- */
+.win-banner { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0 10px; }
+.win-stars { font-size: 2.6em; line-height: 1; }
+.win-stars span { display: inline-block; animation: star-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.win-stars .on { color: #ffb300; text-shadow: 0 2px 6px rgba(255, 160, 0, 0.5); }
+.win-stars .off { color: #bdbdbd; }
+@keyframes star-in { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+
+/* --- Level map --- */
+.modal-content.level-map { width: min(94vw, 560px); max-height: 88vh; overflow-y: auto; text-align: center; padding: 18px; box-sizing: border-box; }
+.map-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.map-header h3 { margin: 0; }
+.map-close { background: transparent; border: none; font-size: 1.4em; cursor: pointer; min-width: 40px; min-height: 40px; color: var(--text-color); }
+.map-blurb { margin: 6px 0 12px; font-size: 0.85em; color: var(--text-secondary-color); }
+.world-tabs { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-bottom: 14px; }
+.world-tab { min-width: 34px; min-height: 34px; border-radius: 6px; border: 1px solid var(--level-selector-border); background: var(--level-selector-bg); cursor: pointer; font-size: 0.85em; color: var(--text-color); }
+.world-tab.active { background: var(--button-primary-bg); color: #fff; border-color: var(--button-primary-bg); }
+.world-tab.locked { opacity: 0.45; }
+.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; }
+.map-level { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 58px; border-radius: 8px; border: 2px solid var(--level-selector-border); background: #fff; cursor: pointer; padding: 4px 0; color: var(--text-color); font-family: inherit; }
+.map-level:hover:not(:disabled) { border-color: var(--button-primary-bg); }
+.map-level.done { background: #e8f5e9; border-color: #a5d6a7; }
+.map-level.current { border-color: var(--peg-color); box-shadow: 0 0 0 2px var(--peg-color); }
+.map-level.locked { background: #eceff1; color: #90a4ae; cursor: not-allowed; }
+.map-num { font-weight: 600; font-size: 1.05em; }
+.map-stars { font-size: 0.75em; letter-spacing: 1px; }
+.map-stars .on { color: #ffb300; }
+.map-stars .off { color: #cfd8dc; }
+
+/* --- Small screens --- */
+@media (max-width: 480px) {
+  .app-container { padding: 16px 10px; width: 96%; }
+  .game-info { padding: 10px; margin-bottom: 12px; }
+  .board { margin: 14px auto; }
+}
+
+/* --- Respect reduced-motion preferences --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* =====================================================================
+   v3 THEME — modern & playful: candy gradient, indigo board, glossy multicolour pegs
+   (later rules override the older palette above)
+   ===================================================================== */
+:root {
+  --page-bg: #fff4e0;
+  --container-bg: #ffffff;
+  --container-shadow: rgba(88, 60, 200, 0.22);
+  --title-color: #4a2fd1;
+  --text-color: #2b2559;
+  --text-secondary-color: #6b6591;
+
+  --ink: #2b2559;
+  --violet: #6c4bff;  --violet-dark: #5233e0;
+  --coral: #d63c57;   --coral-dark: #b92f48;
+  --amber: #ffb703;   --amber-dark: #e29c00;
+  --mint: #12b886;    --mint-dark: #0b946b;
+  --sky: #2f6df6;     --sky-dark: #1f56d4;
+  --pink: #f15bb5;
+
+  --board-grad: linear-gradient(145deg, #3b2f9e 0%, #2a1f78 55%, #231a66 100%);
+  --hole-bg: radial-gradient(circle at 50% 40%, #1a1257 0%, #231a66 70%);
+  --cell-non-playable-bg: rgba(255, 255, 255, 0.07);
+
+  --button-primary-bg: var(--mint);
+  --button-primary-hover-bg: var(--mint-dark);
+  --button-secondary-bg: var(--sky);
+  --button-secondary-hover-bg: var(--sky-dark);
+  --button-disabled-bg: #d9d6ee;
+  --button-disabled-text-color: #9a95c0;
+
+  --feedback-success-bg: #d3f9e6; --feedback-success-text: #0b6e4f;
+  --feedback-error-bg: #ffe0e6;   --feedback-error-text: #a81e3b;
+  --feedback-info-bg: #e5e0ff;    --feedback-info-text: #3d2bb0;
+  --level-selector-border: #d6d0ff;
+  --level-selector-bg: #f2efff;
+  --peg-selected-color: #ffffff;
+}
+
+body {
+  font-family: "Fredoka", "Nunito", "Segoe UI Rounded", "Trebuchet MS", system-ui, sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 8% 12%, #ffd1e8 0, transparent 38%),
+    radial-gradient(circle at 92% 8%, #c6ecff 0, transparent 36%),
+    radial-gradient(circle at 85% 90%, #d8ffd6 0, transparent 38%),
+    radial-gradient(circle at 10% 92%, #ffe9a8 0, transparent 36%),
+    #fff4e0;
+  background-attachment: fixed;
+}
+button, select { font-family: inherit; }
+
+.app-container {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(6px);
+  border: 3px solid #fff;
+  border-radius: 28px;
+  box-shadow: 0 18px 50px var(--container-shadow), 0 2px 0 #fff inset;
+}
+
+.game-title {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: linear-gradient(90deg, #ff4d6d, #ff9f1c 25%, #12b886 50%, #2f6df6 75%, #9b5de5);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* --- info card --- */
+.game-info {
+  background: linear-gradient(180deg, #ffffff, #f7f4ff);
+  border: 2px solid #e4defe;
+  border-radius: 20px;
+  box-shadow: 0 6px 0 #e4defe;
+}
+.game-info h2 { color: var(--violet-dark); }
+.world-label { color: var(--text-secondary-color); }
+.tier-badge { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: 999px; font-size: 0.95em; font-weight: 600; letter-spacing: 0.03em; color: #fff; }
+.tier-1 { background: #12b886; } .tier-2 { background: #2f6df6; } .tier-3 { background: #f08c00; }
+.tier-4 { background: #d63c57; } .tier-5 { background: #8f3df0; }
+
+/* --- buttons: chunky, pill-shaped, each its own colour --- */
+.game-controls button, .powerup-controls button, .map-button, .sound-button, .modal-actions button, .all-levels-complete button {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 1em;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+}
+.game-controls button:hover:not(:disabled), .powerup-controls button:hover:not(:disabled), .map-button:hover, .sound-button:hover, .modal-actions button:hover { filter: brightness(1.08); }
+.game-controls button:active:not(:disabled), .powerup-controls button:active:not(:disabled), .map-button:active, .sound-button:active, .modal-actions button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22); }
+.game-controls button:focus-visible, .powerup-controls button:focus-visible, .map-button:focus-visible, .sound-button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--violet); }
+.game-controls button:disabled, .powerup-controls button:disabled { background: var(--button-disabled-bg) !important; color: var(--button-disabled-text-color); box-shadow: 0 4px 0 #c2bde6; cursor: not-allowed; }
+
+.game-controls button:nth-child(1) { background: var(--sky); }                       /* Reset */
+.game-controls button:nth-child(2) { background: var(--violet); }                    /* Undo */
+.game-controls button:nth-child(3) { background: var(--amber); color: #3a2a00; }     /* Hint */
+.game-controls .button-primary { background: linear-gradient(135deg, #12b886, #2fd6a3); color: #053d2c; animation: bounce-in 0.5s ease both; }
+.hammer-button { background: var(--coral); }
+.hammer-button.active { background: #ff6b81; box-shadow: 0 0 0 4px #fff, 0 0 18px 4px var(--coral); }
+.map-button { background: var(--mint); }
+.sound-button { background: var(--pink); min-width: 48px; padding: 8px 12px; }
+.modal-actions .button-primary { background: var(--mint); }
+.modal-actions button { background: var(--violet); }
+@keyframes bounce-in { 0% { transform: scale(0.6); } 60% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+/* --- the board --- */
+.board {
+  background: var(--board-grad);
+  border: 4px solid #fff;
+  border-radius: 22px;
+  padding: 10px;
+  box-shadow: 0 10px 0 #1b1352, 0 18px 30px rgba(43, 31, 120, 0.35), inset 0 0 22px rgba(255, 255, 255, 0.08);
+}
+.cell.non-playable { background: var(--cell-non-playable-bg); border-radius: 10px; }
+.cell.empty-hole {
+  background: var(--hole-bg);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.cell.empty-hole:hover { background: radial-gradient(circle at 50% 40%, #3b2f9e, #2a1f78); border-style: solid; border-color: rgba(255, 255, 255, 0.45); }
+
+/* glossy pegs in six candy colours */
+.peg {
+  --p1: #ff9aa8; --p2: #ff3d5a;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85) 0 11%, rgba(255, 255, 255, 0) 12%),
+    radial-gradient(circle at 40% 35%, var(--p1), var(--p2) 70%);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.28), 0 7px 10px rgba(0, 0, 0, 0.3), inset 0 -4px 6px rgba(0, 0, 0, 0.18);
+}
+.peg-c0 { --p1: #ff9aa8; --p2: #ff3d5a; }  /* strawberry */
+.peg-c1 { --p1: #ffe27a; --p2: #ffb703; }  /* lemon */
+.peg-c2 { --p1: #7df0c4; --p2: #12b886; }  /* mint */
+.peg-c3 { --p1: #8fc2ff; --p2: #2f6df6; }  /* blueberry */
+.peg-c4 { --p1: #ffa3dd; --p2: #f15bb5; }  /* bubblegum */
+.peg-c5 { --p1: #c9a8ff; --p2: #8f3df0; }  /* grape */
+.cell.selected .peg {
+  background-color: transparent;
+  transform: scale(1.18);
+  box-shadow: 0 0 0 4px #fff, 0 0 20px 8px rgba(255, 255, 255, 0.65), 0 6px 0 rgba(0, 0, 0, 0.3);
+}
+.cell.hint-from .peg { box-shadow: 0 0 0 4px #fff, 0 0 0 8px #ffd23f, 0 0 18px 8px rgba(255, 210, 63, 0.9); }
+.cell.hint-to { border: 3px solid #ffd23f !important; box-shadow: 0 0 16px 4px rgba(255, 210, 63, 0.8), inset 0 3px 6px rgba(0, 0, 0, 0.4); }
+.game-area.hammer-mode-active .cell.hammer-targetable .peg:hover { outline: 3px solid #fff; box-shadow: 0 0 0 6px var(--coral), 0 0 16px 6px var(--coral); }
+
+/* --- messages --- */
+.feedback-message { border-radius: 16px; font-weight: 500; border: 2px solid rgba(0, 0, 0, 0.06); }
+.feedback-message.warning { background: #fff0c2; color: #7a5200; }
+
+/* --- win stars --- */
+.win-stars .on { color: #ffc400; text-shadow: 0 3px 0 #e29c00, 0 0 18px rgba(255, 196, 0, 0.7); }
+.win-stars .off { color: #d9d6ee; }
+
+/* --- level map: every world has its own hue --- */
+.modal-content { border-radius: 26px; border: 3px solid #fff; background: #fffdf8; }
+.modal-content h3, .map-header h3 { color: var(--violet-dark); }
+.world-tab { background: hsl(var(--hue, 260) 90% 93%); border: 2px solid hsl(var(--hue, 260) 70% 78%); border-radius: 12px; font-family: inherit; font-weight: 600; color: hsl(var(--hue, 260) 60% 28%); }
+.world-tab.active { background: hsl(var(--hue, 260) 75% 48%); border-color: hsl(var(--hue, 260) 75% 38%); color: #fff; box-shadow: 0 3px 0 hsl(var(--hue, 260) 75% 32%); }
+.map-level { border-radius: 14px; border: 2px solid hsl(var(--hue, 260) 60% 82%); background: hsl(var(--hue, 260) 100% 97%); box-shadow: 0 3px 0 hsl(var(--hue, 260) 50% 85%); }
+.map-level:hover:not(:disabled) { border-color: hsl(var(--hue, 260) 75% 55%); transform: translateY(-2px); }
+.map-level.done { background: linear-gradient(160deg, hsl(var(--hue, 260) 95% 90%), hsl(var(--hue, 260) 90% 82%)); border-color: hsl(var(--hue, 260) 65% 62%); }
+.map-level.current { border-color: #ff6b81; box-shadow: 0 0 0 3px #ff6b81; }
+.map-level.locked { background: #efecf9; border-color: #ddd8f0; box-shadow: none; color: #a39dc8; }
+.map-stars .on { color: #ffb703; }
+
+.link-button { color: var(--coral); }
+footer { color: var(--text-secondary-color); }
