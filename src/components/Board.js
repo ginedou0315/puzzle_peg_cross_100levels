@@ -11,14 +11,16 @@ import Cell from "./Cell"; // Ensure Cell.js is in the same directory or path is
  *          0: Non-playable area (Cell component will render it as such).
  *          1: An empty, playable hole.
  *          2: A playable hole currently occupied by a peg.
+ *          3: A rock (blocked hole).
  *  - selectedPeg (object | null): An object {row, col} indicating the currently
  *      selected peg, or null if no peg is selected.
  *  - onCellClick (function): A callback function that is invoked when a playable
  *      cell is clicked, passing the cell's (rowIndex, colIndex).
  *  - isHammerModeActive (boolean): A boolean indicating if the hammer power-up
  *      is currently active in the game. This is passed down to individual Cells.
+ *  - goalCell ([row, col] | null): star levels — the hole the last peg must finish on.
  */
-function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintMove }) {
+function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintMove, goalCell = null }) {
   // Handle cases where boardState might not be ready (e.g., initial load)
   if (
     !boardState ||
@@ -67,6 +69,8 @@ function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintM
               // Is an empty hole
               hasPegInCell = false;
               cellTypeForDisplay = 1; // Type 1 for Cell means it's an empty hole
+            } else if (cellCurrentValue === 3) {
+              cellTypeForDisplay = 3; // rock
             } else {
               // cellCurrentValue === 0, or any other value not 1 or 2
               hasPegInCell = false;
@@ -87,6 +91,7 @@ function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintM
                 }}
                 isHammerModeActive={isHammerModeActive} // Pass the prop down
                 colorIndex={(rowIndex * 2 + colIndex * 3) % 6}
+                isGoal={!!goalCell && goalCell[0] === rowIndex && goalCell[1] === colIndex}
                 hint={
                   hintMove && hintMove.from[0] === rowIndex && hintMove.from[1] === colIndex
                     ? "from"

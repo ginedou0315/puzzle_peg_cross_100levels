@@ -3,9 +3,10 @@
 // Shared peg-solitaire solver. Used by the in-game Hint button AND by the
 // offline level generator (tools/generate-levels.mjs), so both always agree.
 //
-// Board format: 2D array. 0 = not playable, 1 = empty hole, 2 = peg.
+// Board format: 2D array. 0 = not playable, 1 = empty hole, 2 = peg, 3 = rock (blocked: no landing, no jumping over).
 // A move jumps a peg orthogonally over an adjacent peg into an empty hole.
-// A position is "won" when no move is possible and exactly `target` pegs remain.
+// A position is "won" when no move is possible and exactly `target` pegs remain
+// (and, for star levels, one of them sits on the `goal` cell [row, col]).
 
 const MAX_CELLS = 53; // up to 53 playable cells use two 32-bit ints (fast); larger boards use BigInt
 const LO_BITS = 24;
@@ -15,12 +16,12 @@ function bitMasks(i) {
 }
 
 /** Turn a board into a compact searchable form. */
-export function compile(board) {
+export function compile(board, goal = null) {
   const index = new Map(); // "r,c" -> bit index
   const cells = [];
   board.forEach((row, r) =>
     row.forEach((v, c) => {
-      if (v !== 0) {
+      if (v === 1 || v === 2) { // rocks (3) are left out, so no move can land on or jump over them
         index.set(r + "," + c, cells.length);
         cells.push([r, c]);
       }
@@ -57,7 +58,14 @@ export function compile(board) {
       lo |= l; hi |= h;
     }
   });
-  return { cells, moves, lo, hi, pegs, big, state };
+  // Star levels: the goal cell must hold a peg at the end.
+  let gLo = 0, gHi = 0, gBig = 0n;
+  if (goal) {
+    const gi = index.get(goal[0] + "," + goal[1]);
+    if (gi === undefined) throw new Error("goal cell is not on the board");
+    if (big) gBig = 1n << BigInt(gi); else [gLo, gHi] = bitMasks(gi);
+  }
+  return { cells, moves, lo, hi, pegs, big, state, gLo, gHi, gBig };
 }
 
 const popcount = (x) => {
@@ -90,6 +98,7 @@ const applyMove = (m, lo, hi) => [(lo & ~m.needLo) | m.toLo, (hi & ~m.needHi) | 
 const legalBig = (p, st) => p.moves.filter((m) => (st & m.need) === m.need && !(st & m.to));
 
 function analyzeBig(p, { target, maxStates, full }) {
+  const onGoal = (st) => (st & p.gBig) === p.gBig;
   const memo = new Map();
   let capped = false, firstPath = null;
   const stack = [];
@@ -102,7 +111,7 @@ function analyzeBig(p, { target, maxStates, full }) {
     const ms = legal(st);
     let win;
     if (ms.length === 0) {
-      win = pegs === target;
+      win = pegs === target && onGoal(st);
       if (win && !firstPath) firstPath = stack.slice();
     } else if (pegs <= target) {
       win = false;
@@ -128,8 +137,9 @@ function analyzeBig(p, { target, maxStates, full }) {
   };
 }
 
-export function analyze(board, { target = 1, maxStates = 150000, full = true } = {}) {
-  const p = compile(board);
+export function analyze(board, { target = 1, maxStates = 150000, full = true, goal = null } = {}) {
+  const p = compile(board, goal);
+  const onGoal = (lo, hi) => (lo & p.gLo) === p.gLo && (hi & p.gHi) === p.gHi;
   if (p.big) return analyzeBig(p, { target, maxStates, full });
   const memo = new Map(); // key -> boolean (can still reach a win)
   let capped = false;
@@ -144,7 +154,7 @@ export function analyze(board, { target = 1, maxStates = 150000, full = true } =
     const ms = legalMoves(p, lo, hi);
     let win;
     if (ms.length === 0) {
-      win = pegs === target;
+      win = pegs === target && onGoal(lo, hi);
       if (win && !firstPath) firstPath = stack.slice();
     } else if (pegs <= target) {
       win = false; // moves left but already at/below target: cannot end on target
@@ -176,8 +186,8 @@ export function analyze(board, { target = 1, maxStates = 150000, full = true } =
 }
 
 /** Fast "is it solvable / give me the next move" for hints (stops at first win). */
-export function findHint(board, { target = 1, maxStates = 400000 } = {}) {
-  const res = analyze(board, { target, maxStates, full: false });
+export function findHint(board, { target = 1, maxStates = 400000, goal = null } = {}) {
+  const res = analyze(board, { target, maxStates, full: false, goal });
   if (res.solved) return { status: "ok", move: res.path[0] };
   return { status: res.capped ? "unknown" : "dead-end", move: null };
 }
