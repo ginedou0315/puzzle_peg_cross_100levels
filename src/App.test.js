@@ -182,3 +182,45 @@ describe("star levels (101+): the last peg must finish on the ★", () => {
     expect(screen.getByText(/Level 101 Complete!/)).toBeInTheDocument();
   });
 });
+
+describe("rock levels (121+): no landing on or jumping over rocks", () => {
+  const rocky = levels.filter((l) => l.boardSetup.some((row) => row.includes(3)));
+
+  test("levels 121-140 have rocks and a star, and the stored solution never touches a rock", () => {
+    expect(rocky.length).toBeGreaterThanOrEqual(20);
+    expect(rocky[0].id).toBe(121);
+    expect(rocky[0].description).toMatch(/rocks/);
+    for (const l of rocky) {
+      expect(l.goalCell).not.toBeNull();
+      for (const { from, over, to } of l.solution) {
+        for (const [r, c] of [from, over, to]) expect(l.boardSetup[r][c]).not.toBe(3);
+      }
+    }
+  });
+
+  test("the solver treats a rock as blocked", () => {
+    expect(analyze([[2, 2, 3]]).solved).toBe(false); // can't land on a rock
+    expect(analyze([[2, 3, 2, 1]]).solved).toBe(false); // can't jump over a rock
+    expect(analyze([[3, 2, 2, 1]]).solved).toBe(true); // rocks elsewhere don't matter
+  });
+
+  test("level 121 shows rocks, tapping one explains it, and the stored solution wins", () => {
+    localStorage.setItem("pegPuzzleCross_progress_v2", JSON.stringify({ stars: {}, maxUnlocked: 120, lastLevel: 120, sound: false }));
+    render(<App />);
+    const l = levels[120];
+    expect(screen.getByText(/Level 121:/)).toBeInTheDocument();
+    const rocks = screen.getAllByRole("img", { name: "Rock" });
+    expect(rocks.length).toBe(l.boardSetup.flat().filter((v) => v === 3).length);
+    fireEvent.click(rocks[0]);
+    expect(screen.getByText(/That's a rock/)).toBeInTheDocument();
+    const playable = [];
+    l.boardSetup.forEach((row, r) => row.forEach((v, c) => (v === 1 || v === 2) && playable.push(`${r},${c}`)));
+    const grid = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+    const cellAt = ([r, c]) => grid()[playable.indexOf(`${r},${c}`)];
+    for (const { from, to } of l.solution) {
+      fireEvent.click(cellAt(from));
+      fireEvent.click(cellAt(to));
+    }
+    expect(screen.getByText(/Level 121 Complete!/)).toBeInTheDocument();
+  });
+});

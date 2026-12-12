@@ -799,3 +799,19 @@ footer { color: var(--text-secondary-color); }
 .cell.goal.has-peg .peg { outline: 3px solid #ffd23f; outline-offset: 2px; }
 @keyframes goal-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.86); opacity: 0.75; } }
 @media (prefers-reduced-motion: reduce) { .goal-star { animation: none; } }
+
+/* --- rocks: blocked holes (no landing, no jumping over) --- */
+.cell.rock { cursor: not-allowed; position: relative; }
+.rock-stone {
+  width: calc(var(--cell, 50px) * 0.8);
+  height: calc(var(--cell, 50px) * 0.68);
+  border-radius: 46% 54% 42% 58% / 58% 46% 54% 42%;
+  background:
+    radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.55) 0 9%, rgba(255, 255, 255, 0) 10%),
+    radial-gradient(circle at 68% 62%, rgba(0, 0, 0, 0.18) 0 7%, rgba(0, 0, 0, 0) 8%),
+    radial-gradient(circle at 42% 70%, rgba(0, 0, 0, 0.14) 0 5%, rgba(0, 0, 0, 0) 6%),
+    linear-gradient(160deg, #c9c3dd, #8a82a8 60%, #6b6489);
+  box-shadow: 0 4px 0 #3e3760, 0 7px 10px rgba(0, 0, 0, 0.35), inset 0 -4px 6px rgba(0, 0, 0, 0.25);
+  transform: rotate(-8deg);
+}
+.cell.rock:nth-child(odd) .rock-stone { transform: rotate(11deg); border-radius: 55% 45% 60% 40% / 45% 58% 42% 55%; }

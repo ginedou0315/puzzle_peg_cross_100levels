@@ -11,6 +11,7 @@ import Cell from "./Cell"; // Ensure Cell.js is in the same directory or path is
  *          0: Non-playable area (Cell component will render it as such).
  *          1: An empty, playable hole.
  *          2: A playable hole currently occupied by a peg.
+ *          3: A rock (blocked hole).
  *  - selectedPeg (object | null): An object {row, col} indicating the currently
  *      selected peg, or null if no peg is selected.
  *  - onCellClick (function): A callback function that is invoked when a playable
@@ -68,6 +69,8 @@ function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintM
               // Is an empty hole
               hasPegInCell = false;
               cellTypeForDisplay = 1; // Type 1 for Cell means it's an empty hole
+            } else if (cellCurrentValue === 3) {
+              cellTypeForDisplay = 3; // rock
             } else {
               // cellCurrentValue === 0, or any other value not 1 or 2
               hasPegInCell = false;

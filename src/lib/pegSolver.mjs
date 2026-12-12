@@ -3,7 +3,7 @@
 // Shared peg-solitaire solver. Used by the in-game Hint button AND by the
 // offline level generator (tools/generate-levels.mjs), so both always agree.
 //
-// Board format: 2D array. 0 = not playable, 1 = empty hole, 2 = peg.
+// Board format: 2D array. 0 = not playable, 1 = empty hole, 2 = peg, 3 = rock (blocked: no landing, no jumping over).
 // A move jumps a peg orthogonally over an adjacent peg into an empty hole.
 // A position is "won" when no move is possible and exactly `target` pegs remain
 // (and, for star levels, one of them sits on the `goal` cell [row, col]).
@@ -21,7 +21,7 @@ export function compile(board, goal = null) {
   const cells = [];
   board.forEach((row, r) =>
     row.forEach((v, c) => {
-      if (v !== 0) {
+      if (v === 1 || v === 2) { // rocks (3) are left out, so no move can land on or jump over them
         index.set(r + "," + c, cells.length);
         cells.push([r, c]);
       }

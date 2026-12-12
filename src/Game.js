@@ -166,6 +166,12 @@ function Game({
 
   const handleCellClick = (row, col) => {
     if (isGameWon || isGameLost || !board[row] || board[row][col] === 0) return;
+    if (board[row][col] === 3) {
+      setFeedbackMessage("That's a rock: pegs can't land on it or jump over it.");
+      setSelectedPeg(null);
+      play("error");
+      return;
+    }
     setHintMove(null);
 
     if (isHammerModeActive) {

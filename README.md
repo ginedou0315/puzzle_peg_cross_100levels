@@ -3,7 +3,7 @@
 A peg-solitaire puzzle game (React + Capacitor). Jump a peg orthogonally over an adjacent peg into an empty hole to
 remove it; clear the board down to a single peg. **Every level is verified solvable.**
 
-## The level curve (current build: 120 levels, 24 worlds of 5)
+## The level curve (current build: 140 levels, 28 worlds of 5)
 - **Level 1 has 3 pegs.** The peg count then rises steadily to **34 pegs at level 100** and never goes down.
 - **Every world has its own pattern** (shown on the level map): Elbow → Broken shapes → Bands → Tee → Double Columns →
   Butterfly → Double Rows → Bridge → Wide Checker → Elbow → Lattice → Mandala → Mirror → Fortress → Spin → Windows →
@@ -17,6 +17,9 @@ Packs are listed in `tools/expansions.json` and appended after the base game by 
 Levels 1–100 never change, so saved progress and stars stay put.
 - **Levels 101–120 (worlds 21–24: Aurora, Reef, Tundra, Bazaar) — ★ Star rule:** the last peg must finish on the
   marked hole. 35 → 40 pegs, Grandmaster tier.
+- **Levels 121–140 (worlds 25–28: Observatory, Archipelago, Ember, Mirage) — Rocks + ★:** rocks are blocked holes
+  (`3` in the rows) that no peg can land on or jump over. 2 → 4 rocks per level, 41 → 46 pegs. Rocks only go on holes
+  the stored solution never uses, each on the hole that makes random play jam the most.
 - **Difficulty always goes up.** The peg count never drops, and among levels with the same peg count each one has a
   tighter endgame (a smaller share of positions near the end can still be won). `extend-levels.mjs` refuses to write
   levels that break this, and `verify-levels.mjs` checks it again before every build.

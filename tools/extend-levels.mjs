@@ -10,10 +10,13 @@
 //   The script refuses to write the file if either rule would break.
 //
 // Rules:
-//   "star": the last peg must finish on a marked hole (stored as `g`, the flat cell index). The star is the cell the
-//           stored solution ends on, so every star level is guaranteed solvable.
+//   "star":       the last peg must finish on a marked hole (stored as `g`, the flat cell index). The star is the cell
+//                 the stored solution ends on, so every star level is guaranteed solvable.
+//   "star-rocks": star rule + rocks ("3" in the rows): blocked holes no peg can land on or jump over. Rocks only go on
+//                 holes the stored solution never uses (so it stays valid), chosen one by one to cut the most winning
+//                 lines from the endgame. Each world sets how many rocks its levels get (`rocks`).
 import { readFileSync, readdirSync, writeFileSync } from "fs";
-import { analyze } from "../src/lib/pegSolver.mjs";
+import { analyze, randomPlayoutStats } from "../src/lib/pegSolver.mjs";
 import { canonical } from "./shapes.mjs";
 
 const ENDGAME_PEGS = 14;
@@ -62,6 +65,47 @@ function tightness(rows, sol, goal) {
   return a.winStates / a.states;
 }
 
+/** Holes that are empty at the start and never landed on by the stored solution: safe places for a rock. */
+function rockableCells(rows, sol) {
+  const w = rows[0].length;
+  const touched = new Set();
+  for (const { to } of decode(sol, w)) touched.add(to[0] * w + to[1]);
+  const out = [];
+  rows.forEach((row, r) => [...row].forEach((ch, c) => ch === "1" && !touched.has(r * w + c) && out.push([r, c])));
+  return out;
+}
+const withRock = (rows, [r, c]) => rows.map((row, i) => (i === r ? row.slice(0, c) + "3" + row.slice(c + 1) : row));
+
+/** How often random play jams: average pegs left when random moves run out (higher = harder). Same seed every
+ *  call, so two boards are compared on identical dice rolls. */
+function jam(rows) {
+  let a = 0x9e3779b9;
+  const rng = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return randomPlayoutStats(toBoard(rows), rng, 300).meanLeft;
+}
+
+/** Greedily add `n` rocks, each on the hole that jams random play the most. Rocks change the middle of the game
+ *  (the endgame measure barely sees them), so this is the measure that picks them. null if a rock wouldn't help. */
+function addRocks(cand, n) {
+  let rows = cand.rows;
+  let score = jam(rows);
+  let free = rockableCells(rows, cand.p.sol);
+  for (let k = 0; k < n; k++) {
+    let best = null;
+    for (const cell of free) {
+      const j = jam(withRock(rows, cell));
+      if (j > score + 0.05 && (!best || j > best.j)) best = { cell, j };
+    }
+    if (!best) return null;
+    rows = withRock(rows, best.cell);
+    score = best.j;
+    free = free.filter((c) => c !== best.cell);
+  }
+  const tight = tightness(rows, cand.p.sol, cand.end);
+  return tight === null ? null : { ...cand, rows, tight, jamBefore: jam(cand.rows), jamAfter: score };
+}
+const ROCK_CANDIDATES = 30;
+
 // --- candidate pools (big symmetric boards), minus anything already used ---
 const used = new Set(base.map((l) => canonical(l.r)));
 const pool = [];
@@ -79,21 +123,27 @@ const worlds = [...baseWorlds];
 let prev = null; // { pegs, tight } of the level before
 
 for (const pack of packs) {
-  if (pack.rule !== "star") throw new Error(`pack ${pack.id}: unknown rule "${pack.rule}"`);
+  if (!["star", "star-rocks"].includes(pack.rule)) throw new Error(`pack ${pack.id}: unknown rule "${pack.rule}"`);
   let first = true;
   for (const wd of pack.worlds) {
     const w = worlds.length;
     const from = levels.length + 1;
     // score every candidate of this world's shape at the peg counts it needs
     const need = new Set(wd.pegs);
-    const scored = pool
+    let scored = pool
       .filter((p) => !p.taken && p.name.split(" ")[0] === wd.shape && need.has(p.pegs))
       .map((p) => {
         const { end } = replay(p.rows, p.sol, -1);
         const tight = tightness(p.rows, p.sol, end);
-        return tight === null ? null : { p, end, tight };
+        return tight === null ? null : { p, end, tight, rows: p.rows };
       })
       .filter(Boolean);
+    if (pack.rule === "star-rocks") {
+      // rock the tightest boards of each peg count (rocking is the slow part)
+      scored = [...need].flatMap((n) =>
+        scored.filter((c) => c.p.pegs === n).sort((a, b) => a.tight - b.tight).slice(0, ROCK_CANDIDATES).map((c) => addRocks(c, wd.rocks))
+      ).filter(Boolean);
+    }
     for (const [slot, pegs] of wd.pegs.entries()) {
       const laterSame = wd.pegs.slice(slot + 1).filter((n) => n === pegs).length; // keep this many harder boards in reserve
       // same peg count as the level before -> its endgame must be tighter
@@ -105,12 +155,12 @@ for (const pack of packs) {
       if (at < 0) throw new Error(`${wd.name}: not enough ${wd.shape} boards with ${pegs} pegs to keep getting harder`);
       const pick = ok[at];
       pick.p.taken = true;
-      const width = pick.p.rows[0].length;
+      const width = pick.rows[0].length;
       levels.push({
-        n: `Star ${pick.p.name}`,
+        n: pack.rule === "star-rocks" ? `Rocky ${pick.p.name}` : `Star ${pick.p.name}`,
         ...(first && pack.intro ? { d: pack.intro } : {}),
         w,
-        r: pick.p.rows,
+        r: pick.rows,
         s: pick.p.sol,
         q: 6,
         g: pick.end[0] * width + pick.end[1],
@@ -120,7 +170,7 @@ for (const pack of packs) {
       first = false;
       prev = { pegs, tight: pick.tight };
     }
-    worlds.push({ name: wd.name, theme: `★ ${wd.shape}`, from, to: levels.length, x: pack.id });
+    worlds.push({ name: wd.name, theme: pack.rule === "star-rocks" ? `★ ${wd.shape} + rocks` : `★ ${wd.shape}`, from, to: levels.length, x: pack.id });
   }
 }
 

@@ -8,6 +8,7 @@ import React from "react";
  *      0: Non-playable area (outside the shape).
  *      1: Playable empty hole (was initially an empty hole in boardSetup).
  *      2: Playable hole that initially had a peg (or currently has one).
+ *      3: Rock — a blocked hole: pegs can't land on it or jump over it.
  *  - hasPeg (boolean): True if the cell currently contains a peg.
  *  - isSelected (boolean): True if this cell's peg is currently selected by the player.
  *  - onClick (function): Callback function executed when the cell is clicked.
@@ -23,6 +24,10 @@ function Cell({ type, hasPeg, isSelected, onClick, isHammerModeActive, hint, col
   if (type === 0) {
     className += " non-playable";
     ariaLabel = "Non-playable space";
+  } else if (type === 3) {
+    className += " rock";
+    ariaLabel = "Rock";
+    content = <div className="rock-stone" aria-hidden="true"></div>;
   } else {
     // Playable cell (was originally type 1 or 2 in boardSetup)
     if (hasPeg) {
@@ -67,8 +72,8 @@ function Cell({ type, hasPeg, isSelected, onClick, isHammerModeActive, hint, col
   if (hint === "to") { className += " hint-to"; ariaLabel += " (hint: jump here)"; }
 
   // Only make playable cells focusable and announce their role as a button
-  const tabIndex = type !== 0 ? 0 : -1;
-  const role = type !== 0 ? "button" : undefined;
+  const tabIndex = type === 1 || type === 2 ? 0 : -1;
+  const role = type === 3 ? "img" : type !== 0 ? "button" : undefined;
 
   return (
     <div

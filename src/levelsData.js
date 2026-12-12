@@ -1,7 +1,7 @@
 // src/levelsData.js
 // Levels grouped in worlds (size set in tools/config.json). The data lives in levels.generated.json (built by
 // tools/build-levels.mjs); this file decodes it into the shape the game uses.
-//   boardSetup: 0 = not playable, 1 = empty hole, 2 = peg
+//   boardSetup: 0 = not playable, 1 = empty hole, 2 = peg, 3 = rock (can't land on it or jump over it)
 import data from "./levels.generated.json";
 
 const ALPHA = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
@@ -29,7 +29,13 @@ export const levels = data.levels.map((l, i) => {
   return {
     id: i + 1,
     name: l.n,
-    description: l.d || (goalCell ? "Finish with your last peg on the ★." : `Leave ${target} peg${target === 1 ? "" : "s"}.`),
+    description:
+      l.d ||
+      (goalCell
+        ? l.r.some((row) => row.includes("3"))
+          ? "Steer around the rocks and finish on the ★."
+          : "Finish with your last peg on the ★."
+        : `Leave ${target} peg${target === 1 ? "" : "s"}.`),
     boardSetup,
     targetPegsRemaining: target,
     world: l.w,
