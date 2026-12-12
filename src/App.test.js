@@ -93,3 +93,92 @@ describe("app", () => {
     expect(JSON.parse(localStorage.getItem("pegPuzzleCross_progress_v2")).stars[1]).toBe(3);
   });
 });
+
+describe("hammers: 5 for the whole game, never refilled", () => {
+  const hammerBtn = () => screen.getByRole("button", { name: /^(Hammer, \d+ left|Out of hammers)/ });
+  const smashFirstPeg = () => {
+    fireEvent.click(hammerBtn());
+    fireEvent.click(screen.getAllByRole("button").find((b) => /^Peg/.test(b.getAttribute("aria-label") || "")));
+  };
+  const saved = () => localStorage.getItem("pegPuzzleCross_hammers");
+
+  test("starts with 5, a used hammer stays used after Reset Level", () => {
+    render(<App />);
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 5 left");
+    smashFirstPeg();
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
+    expect(saved()).toBe("4");
+    fireEvent.click(screen.getByRole("button", { name: /Reset Level/ }));
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
+  });
+
+  test("undo does not give the hammer back", () => {
+    render(<App />);
+    smashFirstPeg();
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
+  });
+
+  test("the count survives a reload", () => {
+    localStorage.setItem("pegPuzzleCross_hammers", "2");
+    render(<App />);
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 2 left");
+  });
+
+  test("at 0 the hammer opens the shop, and buying a pack adds to the wallet", () => {
+    localStorage.setItem("pegPuzzleCross_hammers", "0");
+    render(<App />);
+    fireEvent.click(hammerBtn());
+    expect(screen.getByRole("dialog", { name: "Out of hammers!" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Get 5 hammers" }));
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 5 left");
+    expect(saved()).toBe("5");
+  });
+
+  test("an old save keeps its bought hammers on top of the 5", () => {
+    localStorage.setItem("pegPuzzleCross_purchasedHammers", "3");
+    render(<App />);
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 8 left");
+  });
+});
+
+describe("star levels (101+): the last peg must finish on the ★", () => {
+  const stars = levels.filter((l) => l.goalCell);
+
+  test("levels 101-120 are star levels and each stored solution ends on its star", () => {
+    expect(stars.length).toBeGreaterThanOrEqual(20);
+    expect(stars[0].id).toBe(101);
+    expect(stars[0].description).toMatch(/New rule/);
+    for (const l of stars) {
+      const b = l.boardSetup.map((r) => [...r]);
+      for (const { from, over, to } of l.solution) {
+        b[from[0]][from[1]] = 1; b[over[0]][over[1]] = 1; b[to[0]][to[1]] = 2;
+      }
+      expect(b[l.goalCell[0]][l.goalCell[1]]).toBe(2);
+    }
+  });
+
+  test("the solver honours the star", () => {
+    expect(analyze([[2, 2, 1]], { goal: [0, 2] }).solved).toBe(true);
+    expect(analyze([[2, 2, 1]], { goal: [0, 0] }).solved).toBe(false);
+    expect(findHint([[1, 2, 2, 1]], { goal: [0, 0] }).move.to).toEqual([0, 0]);
+  });
+
+  test("level 101 shows the star and solving it onto the star wins", () => {
+    localStorage.setItem("pegPuzzleCross_progress_v2", JSON.stringify({ stars: {}, maxUnlocked: 100, lastLevel: 100, sound: false }));
+    render(<App />);
+    const l = levels[100];
+    expect(screen.getByText(/Level 101:/)).toBeInTheDocument();
+    expect(screen.getByText("Grandmaster")).toBeInTheDocument();
+    expect(screen.getByLabelText(/star: finish your last peg here/)).toBeInTheDocument();
+    const playable = [];
+    l.boardSetup.forEach((row, r) => row.forEach((v, c) => v !== 0 && playable.push(`${r},${c}`)));
+    const grid = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+    const cellAt = ([r, c]) => grid()[playable.indexOf(`${r},${c}`)];
+    for (const { from, to } of l.solution) {
+      fireEvent.click(cellAt(from));
+      fireEvent.click(cellAt(to));
+    }
+    expect(screen.getByText(/Level 101 Complete!/)).toBeInTheDocument();
+  });
+});

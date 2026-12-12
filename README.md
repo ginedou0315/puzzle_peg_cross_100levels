@@ -3,7 +3,7 @@
 A peg-solitaire puzzle game (React + Capacitor). Jump a peg orthogonally over an adjacent peg into an empty hole to
 remove it; clear the board down to a single peg. **Every level is verified solvable.**
 
-## The level curve (current build: 100 levels, 20 worlds of 5)
+## The level curve (current build: 120 levels, 24 worlds of 5)
 - **Level 1 has 3 pegs.** The peg count then rises steadily to **34 pegs at level 100** and never goes down.
 - **Every world has its own pattern** (shown on the level map): Elbow → Broken shapes → Bands → Tee → Double Columns →
   Butterfly → Double Rows → Bridge → Wide Checker → Elbow → Lattice → Mandala → Mirror → Fortress → Spin → Windows →
@@ -11,6 +11,16 @@ remove it; clear the board down to a single peg. **Every level is verified solva
 - Small peg counts sit on small boards; later levels grow to 9×9 boards.
 - No two levels share the same peg picture (empty padding ignored).
 - Preview of every level: run `python3 tools/render-preview.py .` (writes `levels-1-50.png`, `levels-51-100.png`).
+
+## Expansion packs (levels 101+)
+Packs are listed in `tools/expansions.json` and appended after the base game by `npm run levels:extend`.
+Levels 1–100 never change, so saved progress and stars stay put.
+- **Levels 101–120 (worlds 21–24: Aurora, Reef, Tundra, Bazaar) — ★ Star rule:** the last peg must finish on the
+  marked hole. 35 → 40 pegs, Grandmaster tier.
+- **Difficulty always goes up.** The peg count never drops, and among levels with the same peg count each one has a
+  tighter endgame (a smaller share of positions near the end can still be won). `extend-levels.mjs` refuses to write
+  levels that break this, and `verify-levels.mjs` checks it again before every build.
+- To add the next pack: append it to `tools/expansions.json`, run `npm run levels:extend && npm run levels:verify`.
 
 ### Scaling up to 1000 levels
 Edit `tools/config.json`:

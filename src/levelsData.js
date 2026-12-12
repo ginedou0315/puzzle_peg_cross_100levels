@@ -24,14 +24,17 @@ export const worlds = data.worlds.map((w, i) => ({ ...w, index: i, blurb: `Patte
 export const levels = data.levels.map((l, i) => {
   const boardSetup = l.r.map((row) => [...row].map(Number));
   const target = l.t ?? 1;
+  const width = boardSetup[0].length;
+  const goalCell = l.g === undefined ? null : [Math.floor(l.g / width), l.g % width]; // star levels: finish here
   return {
     id: i + 1,
     name: l.n,
-    description: l.d || `Leave ${target} peg${target === 1 ? "" : "s"}.`,
+    description: l.d || (goalCell ? "Finish with your last peg on the ★." : `Leave ${target} peg${target === 1 ? "" : "s"}.`),
     boardSetup,
     targetPegsRemaining: target,
     world: l.w,
-    difficulty: l.q, // tier 1 (easy) .. 5 (expert)
+    difficulty: l.q, // tier 1 (easy) .. 6 (grandmaster)
+    goalCell, // [row, col] or null
     solution: decodeSolution(l.s, boardSetup[0].length),
     originalId: l.o ?? null, // position in the original 36-level list, if this is one of the handmade levels
   };

@@ -13,8 +13,9 @@ import React from "react";
  *  - onClick (function): Callback function executed when the cell is clicked.
  *  - isHammerModeActive (boolean): True if the hammer power-up is currently active.
  *  - hint ("from" | "to" | undefined): highlights the cells of the suggested move.
+ *  - isGoal (boolean): star levels — the last peg must finish in this hole.
  */
-function Cell({ type, hasPeg, isSelected, onClick, isHammerModeActive, hint, colorIndex = 0 }) {
+function Cell({ type, hasPeg, isSelected, onClick, isHammerModeActive, hint, colorIndex = 0, isGoal = false }) {
   let className = "cell";
   let content = null;
   let ariaLabel = "";
@@ -49,6 +50,17 @@ function Cell({ type, hasPeg, isSelected, onClick, isHammerModeActive, hint, col
         ariaLabel = "Selected empty hole (target for jump)";
       }
     }
+  }
+
+  if (isGoal && type !== 0) {
+    className += " goal";
+    ariaLabel += " (star: finish your last peg here)";
+    content = (
+      <>
+        <span className="goal-star" aria-hidden="true">★</span>
+        {content}
+      </>
+    );
   }
 
   if (hint === "from") { className += " hint-from"; ariaLabel += " (hint: move this peg)"; }
