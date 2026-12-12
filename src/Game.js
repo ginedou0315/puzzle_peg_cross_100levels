@@ -8,7 +8,12 @@ import { getHint, stepsBackToSolution } from "./lib/hints";
 import { analyze } from "./lib/pegSolver.mjs";
 import { play } from "./lib/sound";
 
-const LEVEL_ATTEMPT_FREE_HAMMERS = 3; // Free hammers per level attempt
+// Hammer packs offered once the 5 free hammers (shared by the whole game, never refilled) run out.
+export const HAMMER_PACKS = [
+  { qty: 3, label: "Handful" },
+  { qty: 5, label: "Toolbox", tag: "Popular" },
+  { qty: 10, label: "Crate", tag: "Best value" },
+];
 const DEAD_END_CHECK_MAX_PEGS = 16; // only run the "can this still be won?" check on boards the solver finishes instantly
 
 /** 3 stars = no help, 2 = up to two helps, 1 = more. (Every solution takes exactly pegs-1 jumps, so move count can't rate a run.) */
@@ -20,8 +25,8 @@ function Game({
   globalFreeUndosRemaining,
   onConsumeGlobalUndo,
   onPurchaseGlobalUndos,
-  purchasedHammersAvailable, // purchased/bonus hammers (from App.js)
-  onConsumePurchasedHammer,
+  hammersAvailable, // the player's hammer wallet, shared by every level (from App.js)
+  onConsumeHammer,
   onPurchaseHammers,
   onLevelComplete, // (levelIndex, stars) => void
   onOpenMap,
@@ -37,7 +42,6 @@ function Game({
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [history, setHistory] = useState([]);
   const [showPurchaseUndoModal, setShowPurchaseUndoModal] = useState(false);
-  const [levelFreeHammersRemaining, setLevelFreeHammersRemaining] = useState(LEVEL_ATTEMPT_FREE_HAMMERS);
   const [isHammerModeActive, setIsHammerModeActive] = useState(false);
   const [showPurchaseHammerModal, setShowPurchaseHammerModal] = useState(false);
   const [hintMove, setHintMove] = useState(null);
@@ -67,7 +71,6 @@ function Game({
     setShowPurchaseUndoModal(false);
     setIsHammerModeActive(false);
     setShowPurchaseHammerModal(false);
-    setLevelFreeHammersRemaining(LEVEL_ATTEMPT_FREE_HAMMERS);
     setHintMove(null);
     setAssists(0);
     setEarnedStars(0);
@@ -159,35 +162,24 @@ function Game({
         setFeedbackMessage("Select a peg to hammer.");
         return;
       }
-      let hammerSource = "";
-      if (levelFreeHammersRemaining > 0) {
-        setLevelFreeHammersRemaining((prev) => prev - 1);
-        hammerSource = "level free";
-      } else if (purchasedHammersAvailable > 0) {
-        if (!onConsumePurchasedHammer()) return;
-        hammerSource = "purchased";
-      } else {
-        setFeedbackMessage("No hammers left. Try buying some!");
+      if (!onConsumeHammer()) {
+        setFeedbackMessage("No hammers left!");
         setIsHammerModeActive(false);
         setShowPurchaseHammerModal(true);
         return;
       }
-      setHistory((prev) => [
-        ...prev,
-        {
-          board: board.map((r) => [...r]),
-          pegsRemaining,
-          movesCount,
-          levelFreeHammers: levelFreeHammersRemaining, // value before this hammer was used
-        },
-      ]);
+      // A used hammer is gone for good: undoing the move restores the peg but not the hammer.
+      setHistory((prev) => [...prev, { board: board.map((r) => [...r]), pegsRemaining, movesCount }]);
       const newBoard = board.map((r) => [...r]);
       newBoard[row][col] = 1;
       setBoard(newBoard);
       setPegsRemaining((prev) => prev - 1);
       setIsHammerModeActive(false);
       setAssists((a) => a + 1);
-      setFeedbackMessage(`Peg hammered using a ${hammerSource} hammer!`);
+      const left = hammersAvailable - 1;
+      setFeedbackMessage(
+        left > 0 ? `Smash! ${left} hammer${left === 1 ? "" : "s"} left for the rest of the game.` : "Smash! That was your last hammer."
+      );
       setSelectedPeg(null);
       play("hammer");
       return;
@@ -209,7 +201,7 @@ function Game({
         if (board[jumpedRow]?.[jumpedCol] === 2) {
           setHistory((prev) => [
             ...prev,
-            { board: board.map((r) => [...r]), pegsRemaining, movesCount, levelFreeHammers: levelFreeHammersRemaining },
+            { board: board.map((r) => [...r]), pegsRemaining, movesCount },
           ]);
           const newBoard = board.map((r) => [...r]);
           newBoard[fromRow][fromCol] = 1;
@@ -239,10 +231,8 @@ function Game({
 
   const toggleHammerMode = () => {
     if (isGameWon || isGameLost) return;
-    const total = levelFreeHammersRemaining + purchasedHammersAvailable;
-    if (!isHammerModeActive && total === 0) {
+    if (!isHammerModeActive && hammersAvailable === 0) {
       setShowPurchaseHammerModal(true);
-      setFeedbackMessage("No hammers left! Get more?");
       return;
     }
     const next = !isHammerModeActive;
@@ -251,7 +241,7 @@ function Game({
     setHintMove(null);
     setFeedbackMessage(
       next
-        ? `Hammer mode on! Click a peg. (Free: ${levelFreeHammersRemaining}, Purchased: ${purchasedHammersAvailable})`
+        ? `Hammer ready: tap a peg to smash it. (${hammersAvailable} left)`
         : "Hammer mode off."
     );
   };
@@ -306,7 +296,6 @@ function Game({
         setBoard(lastState.board.map((r) => [...r]));
         setPegsRemaining(lastState.pegsRemaining);
         setMovesCount(lastState.movesCount);
-        if (lastState.levelFreeHammers !== undefined) setLevelFreeHammersRemaining(lastState.levelFreeHammers);
         setHistory((prev) => prev.slice(0, -1));
         setSelectedPeg(null);
         setHintMove(null);
@@ -335,7 +324,6 @@ function Game({
   }
 
   const feedbackClass = isGameWon ? "success" : isGameLost ? "error" : deadEnd ? "warning" : "info";
-  const totalAvailableHammers = levelFreeHammersRemaining + purchasedHammersAvailable;
   const undoButtonText =
     globalFreeUndosRemaining > 0 ? `Undo (${globalFreeUndosRemaining})` : history.length > 0 ? "Get Undos" : "Undo";
   const shownMessage = deadEnd
@@ -353,14 +341,30 @@ function Game({
         movesCount={movesCount}
       />
       <div className="powerup-controls">
-        <button
-          onClick={toggleHammerMode}
-          className={`hammer-button ${isHammerModeActive ? "active" : ""}`}
-          disabled={isGameWon || isGameLost || (totalAvailableHammers === 0 && !isHammerModeActive)}
-          title={totalAvailableHammers > 0 ? "Activate Hammer Mode" : "Get More Hammers"}
-        >
-          {`Hammer (${totalAvailableHammers})`}
-        </button>
+        <div className="hammer-group">
+          <button
+            onClick={toggleHammerMode}
+            className={`hammer-button ${isHammerModeActive ? "active" : ""} ${hammersAvailable === 0 ? "empty" : ""}`}
+            disabled={isGameWon || isGameLost}
+            aria-pressed={isHammerModeActive}
+            aria-label={
+              hammersAvailable > 0 ? `Hammer, ${hammersAvailable} left` : "Out of hammers, open the hammer shop"
+            }
+            title={hammersAvailable > 0 ? "Smash one peg" : "Get more hammers"}
+          >
+            <span aria-hidden="true">🔨</span>
+            {hammersAvailable > 0 ? "Hammer" : "Get Hammers"}
+            <span className="hammer-count" aria-hidden="true">{hammersAvailable}</span>
+          </button>
+          <button
+            className="hammer-shop-button"
+            onClick={() => setShowPurchaseHammerModal(true)}
+            aria-label="Open hammer shop"
+            title="Hammer shop"
+          >
+            +
+          </button>
+        </div>
         <button className="map-button" onClick={onOpenMap} title="Choose a level">
           🗺 Levels
         </button>
@@ -423,21 +427,42 @@ function Game({
         </div>
       )}
       {showPurchaseHammerModal && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <h3>Need Hammers?</h3>
-            <p>Out of hammers!</p>
+        <div className="modal-overlay" onClick={() => setShowPurchaseHammerModal(false)}>
+          <div
+            className="modal-content hammer-shop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hammer-shop-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="hammer-shop-icon" aria-hidden="true">🔨</div>
+            <h3 id="hammer-shop-title">{hammersAvailable === 0 ? "Out of hammers!" : "Hammer shop"}</h3>
+            <p>
+              {hammersAvailable === 0
+                ? "You've used all your hammers. They don't refill between levels, so grab a pack to keep smashing."
+                : `You have ${hammersAvailable} hammer${hammersAvailable === 1 ? "" : "s"}. They're shared across every level and never refill on their own.`}
+            </p>
+            <div className="hammer-packs">
+              {HAMMER_PACKS.map((pack) => (
+                <button
+                  key={pack.qty}
+                  className="hammer-pack"
+                  onClick={() => {
+                    onPurchaseHammers(pack.qty);
+                    setShowPurchaseHammerModal(false);
+                    setFeedbackMessage(`+${pack.qty} hammers added! You now have ${hammersAvailable + pack.qty}.`);
+                    play("win");
+                  }}
+                  aria-label={`Get ${pack.qty} hammers`}
+                >
+                  {pack.tag && <span className="hammer-pack-tag">{pack.tag}</span>}
+                  <span className="hammer-pack-qty">×{pack.qty}</span>
+                  <span className="hammer-pack-label">{pack.label}</span>
+                </button>
+              ))}
+            </div>
             <div className="modal-actions">
-              <button
-                onClick={() => {
-                  onPurchaseHammers(3);
-                  setShowPurchaseHammerModal(false);
-                }}
-                className="button-primary"
-              >
-                "Buy" 3 Hammers
-              </button>
-              <button onClick={() => setShowPurchaseHammerModal(false)}>Cancel</button>
+              <button onClick={() => setShowPurchaseHammerModal(false)}>Not now</button>
             </div>
           </div>
         </div>

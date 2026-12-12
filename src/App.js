@@ -8,7 +8,7 @@ import { loadProgress, saveProgress, clearProgress, totalStars } from "./lib/sto
 import { setSoundEnabled } from "./lib/sound";
 
 const TOTAL_GLOBAL_FREE_UNDOS = 3; // Global free undos for the entire game session
-const INITIAL_PURCHASED_HAMMERS = 0; // Purchased/bonus hammers start at 0
+export const STARTING_HAMMERS = 5; // Free hammers for the WHOLE game. They never refill — once used, more must be bought.
 const LOCAL_STORAGE_PREFIX = "pegPuzzleCross_";
 
 // Testing aid: open the game with ?unlockAll to make every level selectable.
@@ -28,7 +28,7 @@ function App() {
   const [progress, setProgress] = useState(null); // { stars, maxUnlocked, lastLevel, sound }
   const [currentLevelIndex, setCurrentLevelIndex] = useState(0);
   const [globalFreeUndosRemaining, setGlobalFreeUndosRemaining] = useState(TOTAL_GLOBAL_FREE_UNDOS);
-  const [purchasedHammers, setPurchasedHammers] = useState(INITIAL_PURCHASED_HAMMERS);
+  const [hammers, setHammers] = useState(STARTING_HAMMERS); // one shared hammer wallet for all levels
   const [showMap, setShowMap] = useState(false);
 
   // Load saved game
@@ -38,7 +38,10 @@ function App() {
     setSoundEnabled(p.sound);
     setCurrentLevelIndex(UNLOCK_ALL ? p.lastLevel : Math.min(p.lastLevel, p.maxUnlocked));
     setGlobalFreeUndosRemaining(readInt("globalFreeUndosRemaining", TOTAL_GLOBAL_FREE_UNDOS));
-    setPurchasedHammers(readInt("purchasedHammers", INITIAL_PURCHASED_HAMMERS));
+    // Older saves kept per-level free hammers + a separate "purchasedHammers" count.
+    // Move them to the single wallet once: the 5 starting hammers plus anything they had bought.
+    const saved = readInt("hammers", NaN);
+    setHammers(Number.isNaN(saved) ? STARTING_HAMMERS + Math.max(0, readInt("purchasedHammers", 0)) : Math.max(0, saved));
   }, []);
 
   // Save game
@@ -47,11 +50,12 @@ function App() {
     saveProgress({ ...progress, lastLevel: currentLevelIndex });
     try {
       localStorage.setItem(`${LOCAL_STORAGE_PREFIX}globalFreeUndosRemaining`, String(globalFreeUndosRemaining));
-      localStorage.setItem(`${LOCAL_STORAGE_PREFIX}purchasedHammers`, String(purchasedHammers));
+      localStorage.setItem(`${LOCAL_STORAGE_PREFIX}hammers`, String(hammers));
+      localStorage.removeItem(`${LOCAL_STORAGE_PREFIX}purchasedHammers`);
     } catch {
       /* storage unavailable: play on without saving */
     }
-  }, [progress, currentLevelIndex, globalFreeUndosRemaining, purchasedHammers]);
+  }, [progress, currentLevelIndex, globalFreeUndosRemaining, hammers]);
 
   const handleLevelComplete = useCallback((levelIndex, stars) => {
     setProgress((p) => {
@@ -91,30 +95,30 @@ function App() {
     alert(`Mock purchase: ${quantity} undo(s) added!`);
   };
 
-  const handleConsumePurchasedHammer = () => {
-    if (purchasedHammers > 0) {
-      setPurchasedHammers((prev) => prev - 1);
+  const handleConsumeHammer = () => {
+    if (hammers > 0) {
+      setHammers((prev) => prev - 1);
       return true;
     }
     return false;
   };
 
-  const handlePurchaseHammers = (quantity = 3) => {
-    setPurchasedHammers((prev) => prev + quantity);
-    alert(`Mock purchase: ${quantity} hammer(s) added to your inventory!`);
+  // Mock store: swap the body for a real in-app purchase (e.g. a Capacitor billing plugin) when ready.
+  const handlePurchaseHammers = (quantity) => {
+    setHammers((prev) => prev + quantity);
   };
 
   const resetAllGameData = () => {
     if (
       window.confirm(
-        "Are you sure you want to reset all game data? This will clear your level progress, stars, undos, and purchased hammers."
+        "Are you sure you want to reset all game data? This will clear your level progress, stars, undos and hammers (you will get your 5 starting hammers back)."
       )
     ) {
       clearProgress();
       setProgress({ stars: {}, maxUnlocked: 0, lastLevel: 0, sound: progress.sound });
       setCurrentLevelIndex(0);
       setGlobalFreeUndosRemaining(TOTAL_GLOBAL_FREE_UNDOS);
-      setPurchasedHammers(INITIAL_PURCHASED_HAMMERS);
+      setHammers(STARTING_HAMMERS);
       alert("All game data has been reset!");
     }
   };
@@ -157,8 +161,8 @@ function App() {
           globalFreeUndosRemaining={globalFreeUndosRemaining}
           onConsumeGlobalUndo={handleConsumeGlobalUndo}
           onPurchaseGlobalUndos={handlePurchaseGlobalUndos}
-          purchasedHammersAvailable={purchasedHammers}
-          onConsumePurchasedHammer={handleConsumePurchasedHammer}
+          hammersAvailable={hammers}
+          onConsumeHammer={handleConsumeHammer}
           onPurchaseHammers={handlePurchaseHammers}
           onLevelComplete={handleLevelComplete}
           onOpenMap={() => setShowMap(true)}
@@ -179,7 +183,7 @@ function App() {
       <footer>
         <p>
           ★ {totalStars(progress)}/{levels.length * 3} &nbsp;|&nbsp; Completed {completed}/{levels.length} &nbsp;|&nbsp; Free
-          Undos: {globalFreeUndosRemaining} &nbsp;|&nbsp; Purchased Hammers: {purchasedHammers}
+          Undos: {globalFreeUndosRemaining} &nbsp;|&nbsp; Hammers: {hammers}
         </p>
         <p>
           <button className="link-button" onClick={resetAllGameData} title="Reset all game progress">

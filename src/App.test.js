@@ -93,3 +93,51 @@ describe("app", () => {
     expect(JSON.parse(localStorage.getItem("pegPuzzleCross_progress_v2")).stars[1]).toBe(3);
   });
 });
+
+describe("hammers: 5 for the whole game, never refilled", () => {
+  const hammerBtn = () => screen.getByRole("button", { name: /^(Hammer, \d+ left|Out of hammers)/ });
+  const smashFirstPeg = () => {
+    fireEvent.click(hammerBtn());
+    fireEvent.click(screen.getAllByRole("button").find((b) => /^Peg/.test(b.getAttribute("aria-label") || "")));
+  };
+  const saved = () => localStorage.getItem("pegPuzzleCross_hammers");
+
+  test("starts with 5, a used hammer stays used after Reset Level", () => {
+    render(<App />);
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 5 left");
+    smashFirstPeg();
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
+    expect(saved()).toBe("4");
+    fireEvent.click(screen.getByRole("button", { name: /Reset Level/ }));
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
+  });
+
+  test("undo does not give the hammer back", () => {
+    render(<App />);
+    smashFirstPeg();
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
+  });
+
+  test("the count survives a reload", () => {
+    localStorage.setItem("pegPuzzleCross_hammers", "2");
+    render(<App />);
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 2 left");
+  });
+
+  test("at 0 the hammer opens the shop, and buying a pack adds to the wallet", () => {
+    localStorage.setItem("pegPuzzleCross_hammers", "0");
+    render(<App />);
+    fireEvent.click(hammerBtn());
+    expect(screen.getByRole("dialog", { name: "Out of hammers!" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Get 5 hammers" }));
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 5 left");
+    expect(saved()).toBe("5");
+  });
+
+  test("an old save keeps its bought hammers on top of the 5", () => {
+    localStorage.setItem("pegPuzzleCross_purchasedHammers", "3");
+    render(<App />);
+    expect(hammerBtn()).toHaveAccessibleName("Hammer, 8 left");
+  });
+});
