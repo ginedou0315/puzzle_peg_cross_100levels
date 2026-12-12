@@ -684,3 +684,92 @@ button, select { font-family: inherit; }
 
 .link-button { color: var(--coral); }
 footer { color: var(--text-secondary-color); }
+
+/* --- hammer wallet (5 for the whole game, no refills) + shop --- */
+.powerup-controls { gap: 10px; align-items: center; }
+.hammer-group { display: inline-flex; align-items: center; gap: 6px; }
+.hammer-button { display: inline-flex; align-items: center; gap: 8px; }
+.hammer-count {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--coral);
+  font-weight: 800;
+  font-size: 0.9em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.hammer-button.empty { background: linear-gradient(135deg, var(--amber), #ffb703); color: #3a2a00; animation: hammer-nudge 2.4s ease-in-out infinite; }
+.hammer-button.empty .hammer-count { color: #b26b00; }
+.powerup-controls .hammer-shop-button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 1.4em;
+  line-height: 1;
+  background: #fff;
+  color: var(--coral);
+  border: 2px solid var(--coral);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
+}
+@keyframes hammer-nudge { 0%, 85%, 100% { transform: rotate(0); } 89% { transform: rotate(-4deg); } 93% { transform: rotate(4deg); } 97% { transform: rotate(-2deg); } }
+
+.modal-content.hammer-shop { max-width: 440px; padding: 26px 22px 20px; }
+.hammer-shop-icon {
+  width: 64px;
+  height: 64px;
+  margin: -58px auto 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--amber) 60%);
+  border: 4px solid #fff;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+}
+.hammer-shop p { margin: 0 0 16px; font-size: 0.98em; }
+.hammer-packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.hammer-pack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 18px 6px 12px;
+  border-radius: 18px;
+  border: 2px solid #ffd7b0;
+  background: linear-gradient(170deg, #fff7ee, #ffe6cc);
+  box-shadow: 0 4px 0 #f3c48f;
+  font-family: inherit;
+  color: #5a3300;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.15s ease;
+}
+.hammer-pack:hover { border-color: var(--coral); transform: translateY(-2px); }
+.hammer-pack:active { transform: translateY(3px); box-shadow: 0 1px 0 #f3c48f; }
+.hammer-pack:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+.hammer-pack-qty { font-size: 1.6em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hammer-pack-label { font-size: 0.85em; font-weight: 600; opacity: 0.8; }
+.hammer-pack-tag {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #fff;
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.hammer-shop .modal-actions { margin-top: 18px; justify-content: center; }
+@media (max-width: 380px) { .hammer-pack-qty { font-size: 1.3em; } .hammer-packs { gap: 6px; } }
+@media (prefers-reduced-motion: reduce) { .hammer-button.empty { animation: none; } }
