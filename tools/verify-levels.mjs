@@ -1,6 +1,6 @@
 // tools/verify-levels.mjs — independent audit of src/levels.generated.json
 //   node tools/verify-levels.mjs
-// Replays every stored solution from scratch and checks ids, shapes and uniqueness.
+// Replays every stored solution from scratch and checks ids, shapes, uniqueness, star goals and the difficulty rule.
 import { readFileSync } from "fs";
 import { canonical } from "./shapes.mjs";
 const ALPHA = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
@@ -24,6 +24,13 @@ levels.forEach((l, i) => {
   }
   const left = b.flat().filter((v) => v === 2).length;
   if (left !== target) fail(`ends with ${left} pegs, target ${target}`);
+  if (l.g !== undefined && b[Math.floor(l.g / w)]?.[l.g % w] !== 2) fail("star level: the solution does not finish on the star");
+  // added packs must never get easier: more pegs, or the same pegs with a tighter endgame (k)
+  const before = levels[i - 1];
+  if (l.x && before?.x) {
+    const pb = before.r.join("").split("").filter((c) => c === "2").length;
+    if (pb > pegs || (pb === pegs && !(l.k < before.k))) fail("easier than the level before");
+  }
   const key = canonical(l.r);
   if (seen.has(key)) fail(`duplicate of level ${seen.get(key)}`); else seen.set(key, i + 1);
 });

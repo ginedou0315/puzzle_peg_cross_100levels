@@ -22,7 +22,8 @@
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "levels:generate": "node tools/generate-levels.mjs --only poly --states 60000 && node tools/generate-levels.mjs --only glyph --states 60000 && node tools/generate-levels.mjs --only fill --tag fill1 --fams rect,L,plus,T --states 60000 && node tools/generate-levels.mjs --only fill --tag fill2 --fams U,diamond,ring,H --states 60000 && node tools/generate-levels.mjs --only fill --tag fill3 --fams stairs,fatplus,diag --states 60000 && node tools/generate-levels.mjs --only blob --states 60000 --count 7000 && node tools/generate-levels.mjs --only blob --tag blob2 --seed 77 --states 60000 --count 7000 && node tools/generate-big.mjs --seed 1 --count 120000 --minpegs 22 --maxpegs 56 --tag big1 && node tools/generate-big.mjs --seed 2 --count 120000 --minpegs 22 --maxpegs 56 --tag big2 && node tools/generate-big.mjs --seed 3 --count 120000 --minpegs 32 --maxpegs 56 --tag big3 && node tools/generate-big.mjs --seed 4 --count 120000 --minpegs 32 --maxpegs 56 --tag big4",
-    "levels:build": "node tools/build-levels.mjs",
+    "levels:build": "node tools/build-levels.mjs && node tools/extend-levels.mjs",
+    "levels:extend": "node tools/extend-levels.mjs",
     "levels:verify": "node tools/verify-levels.mjs",
     "levels": "npm run levels:generate && npm run levels:build && npm run levels:verify",
     "prebuild": "node tools/verify-levels.mjs"

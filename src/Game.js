@@ -108,10 +108,16 @@ function Game({
   useEffect(() => {
     if (!currentLevelData || board.length === 0 || isGameWon || isGameLost) return;
     const target = currentLevelData.targetPegsRemaining;
+    const goal = currentLevelData.goalCell;
     if (pegsRemaining === target) {
       if (!canAnyPegMove()) {
-        setIsGameWon(true);
-        setFeedbackMessage(`Level ${currentLevelData.id} Complete!`);
+        if (goal && board[goal[0]][goal[1]] !== 2) {
+          setIsGameLost(true);
+          setFeedbackMessage("So close! The last peg has to finish on the ★.");
+        } else {
+          setIsGameWon(true);
+          setFeedbackMessage(`Level ${currentLevelData.id} Complete!`);
+        }
       }
     } else if (pegsRemaining < target) {
       if (!canAnyPegMove()) {
@@ -146,7 +152,12 @@ function Game({
     if (pegsRemaining > DEAD_END_CHECK_MAX_PEGS) return undefined;
     const timer = setTimeout(() => {
       try {
-        const res = analyze(board, { target: currentLevelData.targetPegsRemaining, maxStates: 60000, full: false });
+        const res = analyze(board, {
+          target: currentLevelData.targetPegsRemaining,
+          goal: currentLevelData.goalCell,
+          maxStates: 60000,
+          full: false,
+        });
         if (!res.solved && !res.capped) setDeadEnd(true);
       } catch { /* ignore */ }
     }, 60);
@@ -375,6 +386,7 @@ function Game({
         onCellClick={handleCellClick}
         isHammerModeActive={isHammerModeActive}
         hintMove={hintMove}
+        goalCell={currentLevelData.goalCell}
       />
       {isGameWon && (
         <div className="win-banner" role="status" aria-live="polite">
