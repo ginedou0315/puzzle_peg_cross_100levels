@@ -4,6 +4,7 @@ import { levels, worlds } from "./levelsData";
 import { analyze, findHint } from "./lib/pegSolver.mjs";
 import { getHint, stepsBackToSolution } from "./lib/hints";
 import { loadProgress } from "./lib/storage";
+import { add, countdown, fullLives, parseLives, settle, spend } from "./lib/lives";
 
 beforeEach(() => localStorage.clear());
 
@@ -108,7 +109,8 @@ describe("hammers: 5 for the whole game, never refilled", () => {
     smashFirstPeg();
     expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
     expect(saved()).toBe("4");
-    fireEvent.click(screen.getByRole("button", { name: /Reset Level/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^(Reset Level|Try Again)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Use 1 ♥ and start over/ }));
     expect(hammerBtn()).toHaveAccessibleName("Hammer, 4 left");
   });
 
@@ -222,5 +224,88 @@ describe("rock levels (121+): no landing on or jumping over rocks", () => {
       fireEvent.click(cellAt(to));
     }
     expect(screen.getByText(/Level 121 Complete!/)).toBeInTheDocument();
+  });
+});
+
+describe("lives: starting a level over costs 1, they refill every 30 minutes", () => {
+  const T0 = 1_800_000_000_000;
+  const MIN = 60 * 1000;
+
+  test("spend, refill and buy", () => {
+    let s = fullLives();
+    s = spend(s, T0);
+    expect(s).toEqual({ lives: 2, refillAt: T0 + 30 * MIN });
+    s = spend(s, T0 + 5 * MIN); // the clock keeps running from the first life
+    expect(s).toEqual({ lives: 1, refillAt: T0 + 30 * MIN });
+    expect(countdown(s, T0 + 5 * MIN)).toBe("25:00");
+    expect(settle(s, T0 + 31 * MIN)).toEqual({ lives: 2, refillAt: T0 + 60 * MIN });
+    expect(settle(s, T0 + 5 * 60 * MIN)).toEqual({ lives: 3, refillAt: null }); // never above 3 by waiting
+    s = spend(s, T0); // 1 -> 0
+    expect(s.lives).toBe(0);
+    expect(spend(s, T0)).toBeNull();
+    expect(add(s, 10, T0).lives).toBe(10); // bought lives can go above 3
+    expect(parseLives("garbage")).toEqual(fullLives());
+  });
+
+  const pegs = () => screen.getAllByRole("button").filter((b) => /^Peg/.test(b.getAttribute("aria-label") || ""));
+  const livesBtn = () => screen.getByRole("button", { name: /^\d+ li(fe|ves)/ });
+  const playFirstMoveOfLevel1 = () => {
+    // level 1 solution step 1, using the board's own buttons
+    const l = levels[0];
+    const playable = [];
+    l.boardSetup.forEach((row, r) => row.forEach((v, c) => (v === 1 || v === 2) && playable.push(`${r},${c}`)));
+    const grid = screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+    const at = ([r, c]) => grid[playable.indexOf(`${r},${c}`)];
+    fireEvent.click(at(l.solution[0].from));
+    fireEvent.click(screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""))[playable.indexOf(`${l.solution[0].to[0]},${l.solution[0].to[1]}`)]);
+  };
+
+  test("Reset on a fresh board is free; after a move it asks and uses a life", () => {
+    render(<App />);
+    expect(livesBtn()).toHaveAccessibleName("3 lives");
+    fireEvent.click(screen.getByRole("button", { name: "Reset Level" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    playFirstMoveOfLevel1();
+    fireEvent.click(screen.getByRole("button", { name: /\(uses 1 life\)/ }));
+    expect(screen.getByRole("dialog", { name: /Start this level over\?/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep playing" }));
+    expect(livesBtn()).toHaveAccessibleName("3 lives");
+    fireEvent.click(screen.getByRole("button", { name: /\(uses 1 life\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Use 1 ♥ and start over/ }));
+    expect(livesBtn().getAttribute("aria-label")).toMatch(/^2 lives, next in 30:00/);
+    expect(pegs().length).toBe(levels[0].boardSetup.flat().filter((v) => v === 2).length); // fresh board
+  });
+
+  test("with no lives left, starting over opens the shop instead", () => {
+    localStorage.setItem("pegPuzzleCross_lives", JSON.stringify({ lives: 0, refillAt: Date.now() + 10 * MIN }));
+    render(<App />);
+    playFirstMoveOfLevel1();
+    fireEvent.click(screen.getByRole("button", { name: /\(uses 1 life\)/ }));
+    expect(screen.getByRole("dialog", { name: "Out of lives" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Get 3 lives" }));
+    // bought: back to the start-over question
+    expect(screen.getByRole("dialog", { name: /Start this level over\?/ })).toBeInTheDocument();
+  });
+
+  test("closing the game mid-level is not a free restart: the board comes back", () => {
+    const { unmount } = render(<App />);
+    playFirstMoveOfLevel1();
+    const before = pegs().length;
+    unmount();
+    render(<App />);
+    expect(pegs().length).toBe(before);
+    expect(screen.getByText(/Welcome back/)).toBeInTheDocument();
+  });
+
+  test("leaving a started level from the map uses a life", () => {
+    localStorage.setItem("pegPuzzleCross_progress_v2", JSON.stringify({ stars: { 1: 3 }, maxUnlocked: 1, lastLevel: 0, sound: false }));
+    render(<App />);
+    playFirstMoveOfLevel1();
+    fireEvent.click(screen.getAllByRole("button", { name: /Levels/ })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /^Level 2\b/ }));
+    expect(screen.getByRole("dialog", { name: /Leave this level\?/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Use 1 ♥ and start over/ }));
+    expect(screen.getByText(/Level 2:/)).toBeInTheDocument();
+    expect(livesBtn().getAttribute("aria-label")).toMatch(/^2 lives/);
   });
 });

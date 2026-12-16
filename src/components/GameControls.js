@@ -3,6 +3,8 @@ import React from "react";
 
 function GameControls({
   onReset,
+  resetLabel = "Reset Level",
+  resetCostsLife = false, // starting over will use a life: show the cost on the button
   onUndo,
   canUndo,
   undoButtonText,
@@ -15,7 +17,18 @@ function GameControls({
 }) {
   return (
     <div className="game-controls">
-      <button onClick={onReset}>Reset Level</button>
+      <button
+        onClick={onReset}
+        className={resetCostsLife ? "costs-life" : undefined}
+        aria-label={resetCostsLife ? `${resetLabel} (uses 1 life)` : resetLabel}
+      >
+        {resetLabel}
+        {resetCostsLife && (
+          <span className="life-cost" aria-hidden="true">
+            ♥1
+          </span>
+        )}
+      </button>
       <button onClick={onUndo} disabled={!canUndo}>
         {undoButtonText}
       </button>

@@ -7,6 +7,7 @@ import GameControls from "./components/GameControls";
 import { getHint, stepsBackToSolution } from "./lib/hints";
 import { analyze } from "./lib/pegSolver.mjs";
 import { play } from "./lib/sound";
+import { clearAttempt, loadAttempt, saveAttempt } from "./lib/attempt";
 
 // Hammer packs offered once the 5 free hammers (shared by the whole game, never refilled) run out.
 export const HAMMER_PACKS = [
@@ -31,6 +32,7 @@ function Game({
   onLevelComplete, // (levelIndex, stars) => void
   onOpenMap,
   bestStars,
+  onRequestStartOver = (action, startOver) => startOver(), // App asks for a life first
 }) {
   const [currentLevelData, setCurrentLevelData] = useState(null);
   const [board, setBoard] = useState([]);
@@ -76,7 +78,38 @@ function Game({
     setEarnedStars(0);
     setDeadEnd(false);
     reportedWin.current = false;
+    // Back to the board you left (after closing the game, or opening the map and coming back).
+    const saved = loadAttempt(level.id);
+    if (saved) {
+      setBoard(saved.board.map((r) => [...r]));
+      setPegsRemaining(saved.pegsRemaining);
+      setMovesCount(saved.movesCount);
+      setHistory(saved.history || []);
+      setAssists(saved.assists || 0);
+      setIsGameLost(!!saved.lost);
+      setFeedbackMessage(saved.lost ? saved.message || "No more moves." : "Welcome back! Your board is just as you left it.");
+    }
   }, []);
+
+  // Save the board as you play, so a reload is never a free restart. A won (or untouched) level has nothing to keep.
+  const started = movesCount > 0 || history.length > 0;
+  useEffect(() => {
+    if (!currentLevelData) return;
+    if (isGameWon || !started) {
+      clearAttempt();
+      return;
+    }
+    saveAttempt({
+      levelId: currentLevelData.id,
+      board,
+      pegsRemaining,
+      movesCount,
+      history,
+      assists,
+      lost: isGameLost,
+      message: isGameLost ? feedbackMessage : undefined,
+    });
+  }, [currentLevelData, board, pegsRemaining, movesCount, history, assists, isGameLost, isGameWon, started, feedbackMessage]);
 
   useEffect(() => {
     if (currentLevelIndex < allLevels.length) {
@@ -291,7 +324,13 @@ function Game({
     }, 30);
   };
 
-  const handleResetLevel = () => initializeLevel(currentLevelIndex);
+  const handleResetLevel = () => {
+    if (!started || isGameWon) return initializeLevel(currentLevelIndex); // nothing to lose: free
+    onRequestStartOver(isGameLost ? "Try again" : "Start this level over", () => {
+      clearAttempt();
+      initializeLevel(currentLevelIndex);
+    });
+  };
 
   const handleNextLevel = () => {
     if (currentLevelIndex < allLevels.length - 1) {
@@ -409,6 +448,8 @@ function Game({
       )}
       <GameControls
         onReset={handleResetLevel}
+        resetLabel={isGameLost ? "Try Again" : "Reset Level"}
+        resetCostsLife={started && !isGameWon}
         onUndo={handleUndoMove}
         canUndo={history.length > 0 && !isGameWon && !isGameLost}
         undoButtonText={undoButtonText}
