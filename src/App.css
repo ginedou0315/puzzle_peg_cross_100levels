@@ -795,7 +795,19 @@ footer { color: var(--text-secondary-color); }
   animation: goal-twinkle 2.2s ease-in-out infinite;
 }
 /* a peg sitting on the star hides it, but keeps a gold ring so the goal stays visible */
-.cell.goal.has-peg .goal-star { opacity: 0; animation: none; }
+/* a peg on a star: the star shrinks into a badge on the peg's corner, so every star stays easy to spot */
+.cell.goal.has-peg .goal-star {
+  inset: auto -3px -3px auto;
+  width: calc(var(--cell, 50px) * 0.42);
+  height: calc(var(--cell, 50px) * 0.42);
+  font-size: calc(var(--cell, 50px) * 0.32);
+  border-radius: 50%;
+  background: #1c1452;
+  border: 2px solid #ffd23f;
+  z-index: 2;
+  animation: none;
+  text-shadow: none;
+}
 .cell.goal.has-peg .peg { outline: 3px solid #ffd23f; outline-offset: 2px; }
 @keyframes goal-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.86); opacity: 0.75; } }
 @media (prefers-reduced-motion: reduce) { .goal-star { animation: none; } }
@@ -875,3 +887,4 @@ footer { color: var(--text-secondary-color); }
 .lives-modal .modal-actions { margin-top: 18px; justify-content: center; flex-wrap: wrap; }
 @keyframes heart-beat { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.15); } 90% { transform: scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .lives-hearts .heart.on, .lives-button.empty { animation: none; } }
+.tier-7 { background: linear-gradient(135deg, #2b0a3d, #b5179e 55%, #ff7b00); color: #fff3c4; box-shadow: inset 0 0 0 2px #ffd23f, 0 0 10px rgba(255, 123, 0, 0.45); }

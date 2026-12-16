@@ -59,7 +59,7 @@ function Cell({ type, hasPeg, isSelected, onClick, isHammerModeActive, hint, col
 
   if (isGoal && type !== 0) {
     className += " goal";
-    ariaLabel += " (star: finish your last peg here)";
+    ariaLabel += " (star: a peg must finish here)";
     content = (
       <>
         <span className="goal-star" aria-hidden="true">★</span>

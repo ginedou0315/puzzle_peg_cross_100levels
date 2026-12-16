@@ -106,6 +106,62 @@
           ]
         }
       ]
+    },
+    {
+      "id": "twin-stars-1",
+      "rule": "twin-stars-rocks",
+      "tier": 7,
+      "intro": "New: twin stars! Finish with 2 pegs, one on each \u2605. Rocks still block.",
+      "worlds": [
+        {
+          "name": "Comet",
+          "shape": "Ring",
+          "rocks": 4,
+          "pegs": [
+            47,
+            47,
+            47,
+            47,
+            47
+          ]
+        },
+        {
+          "name": "Lighthouse",
+          "shape": "Fortress",
+          "rocks": 4,
+          "pegs": [
+            47,
+            48,
+            48,
+            48,
+            48
+          ]
+        },
+        {
+          "name": "Thunderbird",
+          "shape": "Fortress",
+          "rocks": 4,
+          "pegs": [
+            49,
+            49,
+            49,
+            49,
+            49
+          ]
+        },
+        {
+          "name": "Eclipse",
+          "shape": "Block",
+          "rocks": 4,
+          "pegs": [
+            50,
+            50,
+            50,
+            51,
+            51
+          ]
+        }
+      ]
     }
   ]
 }

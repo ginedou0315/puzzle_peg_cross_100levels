@@ -24,7 +24,7 @@ export function getHint(level, board) {
   const playable = board.flat().filter(Boolean).length;
   return findHint(board, {
     target: level.targetPegsRemaining,
-    goal: level.goalCell,
+    goal: level.goalCells.length ? level.goalCells : null,
     maxStates: playable > 53 ? 120000 : 400000,
   });
 }

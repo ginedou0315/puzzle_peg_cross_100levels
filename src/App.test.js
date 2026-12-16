@@ -172,7 +172,7 @@ describe("star levels (101+): the last peg must finish on the ★", () => {
     const l = levels[100];
     expect(screen.getByText(/Level 101:/)).toBeInTheDocument();
     expect(screen.getByText("Grandmaster")).toBeInTheDocument();
-    expect(screen.getByLabelText(/star: finish your last peg here/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/star: a peg must finish here/)).toBeInTheDocument();
     const playable = [];
     l.boardSetup.forEach((row, r) => row.forEach((v, c) => v !== 0 && playable.push(`${r},${c}`)));
     const grid = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
@@ -307,5 +307,50 @@ describe("lives: starting a level over costs 1, they refill every 30 minutes", (
     fireEvent.click(screen.getByRole("button", { name: /Use 1 ♥ and start over/ }));
     expect(screen.getByText(/Level 2:/)).toBeInTheDocument();
     expect(livesBtn().getAttribute("aria-label")).toMatch(/^2 lives/);
+  });
+});
+
+describe("twin stars (141+): finish with 2 pegs, one on each ★", () => {
+  const twins = levels.filter((l) => l.goalCells.length === 2);
+
+  test("levels 141-160 are twin-star levels with rocks, and each stored solution ends on both stars", () => {
+    expect(twins.length).toBeGreaterThanOrEqual(20);
+    expect(twins[0].id).toBe(141);
+    expect(twins[0].description).toMatch(/twin stars/);
+    for (const l of twins) {
+      expect(l.targetPegsRemaining).toBe(2);
+      expect(l.boardSetup.some((row) => row.includes(3))).toBe(true);
+      const b = l.boardSetup.map((r) => [...r]);
+      for (const { from, over, to } of l.solution) {
+        b[from[0]][from[1]] = 1; b[over[0]][over[1]] = 1; b[to[0]][to[1]] = 2;
+      }
+      expect(b.flat().filter((v) => v === 2).length).toBe(2);
+      for (const [r, c] of l.goalCells) expect(b[r][c]).toBe(2);
+    }
+  });
+
+  test("the solver needs a peg on every star, and wins as soon as both are filled", () => {
+    // two pegs already on both stars, with a jump still possible: that's a win, not "keep going"
+    expect(analyze([[2, 2, 1]], { target: 2, goal: [[0, 0], [0, 1]] }).solved).toBe(true);
+    expect(analyze([[2, 2, 1, 2]], { target: 2, goal: [[0, 2], [0, 3]] }).solved).toBe(true);
+    expect(analyze([[2, 2, 1, 2]], { target: 2, goal: [[0, 0], [0, 3]] }).solved).toBe(false);
+  });
+
+  test("level 141 shows two stars, and the stored solution wins", () => {
+    localStorage.setItem("pegPuzzleCross_progress_v2", JSON.stringify({ stars: {}, maxUnlocked: 140, lastLevel: 140, sound: false }));
+    render(<App />);
+    const l = levels[140];
+    expect(screen.getByText(/Level 141:/)).toBeInTheDocument();
+    expect(screen.getByText("Legend")).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/star: a peg must finish here/).length).toBe(2);
+    const playable = [];
+    l.boardSetup.forEach((row, r) => row.forEach((v, c) => (v === 1 || v === 2) && playable.push(`${r},${c}`)));
+    const grid = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+    const cellAt = ([r, c]) => grid()[playable.indexOf(`${r},${c}`)];
+    for (const { from, to } of l.solution) {
+      fireEvent.click(cellAt(from));
+      fireEvent.click(cellAt(to));
+    }
+    expect(screen.getByText(/Level 141 Complete!/)).toBeInTheDocument();
   });
 });

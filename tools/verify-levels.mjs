@@ -24,7 +24,9 @@ levels.forEach((l, i) => {
   }
   const left = b.flat().filter((v) => v === 2).length;
   if (left !== target) fail(`ends with ${left} pegs, target ${target}`);
-  if (l.g !== undefined && b[Math.floor(l.g / w)]?.[l.g % w] !== 2) fail("star level: the solution does not finish on the star");
+  for (const gi of l.g === undefined ? [] : [].concat(l.g)) {
+    if (b[Math.floor(gi / w)]?.[gi % w] !== 2) fail("star level: the solution does not finish with a peg on every star");
+  }
   // added packs must never get easier: more pegs, or the same pegs with a tighter endgame (k)
   const before = levels[i - 1];
   if (l.x && before?.x) {

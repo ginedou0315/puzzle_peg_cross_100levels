@@ -141,22 +141,21 @@ function Game({
   useEffect(() => {
     if (!currentLevelData || board.length === 0 || isGameWon || isGameLost) return;
     const target = currentLevelData.targetPegsRemaining;
-    const goal = currentLevelData.goalCell;
+    const stars = currentLevelData.goalCells;
     if (pegsRemaining === target) {
-      if (!canAnyPegMove()) {
-        if (goal && board[goal[0]][goal[1]] !== 2) {
-          setIsGameLost(true);
-          setFeedbackMessage("So close! The last peg has to finish on the ★.");
-        } else {
-          setIsGameWon(true);
-          setFeedbackMessage(`Level ${currentLevelData.id} Complete!`);
-        }
+      // Target reached: won if every star holds a peg. Any further jump would drop below the target, so otherwise it's over.
+      if (stars.every(([r, c]) => board[r][c] === 2)) {
+        setIsGameWon(true);
+        setFeedbackMessage(`Level ${currentLevelData.id} Complete!`);
+      } else {
+        setIsGameLost(true);
+        setFeedbackMessage(
+          stars.length > 1 ? "So close! Each ★ needs a peg at the end." : "So close! The last peg has to finish on the ★."
+        );
       }
     } else if (pegsRemaining < target) {
-      if (!canAnyPegMove()) {
-        setIsGameLost(true);
-        setFeedbackMessage("Too few pegs left.");
-      }
+      setIsGameLost(true);
+      setFeedbackMessage("Too few pegs left.");
     } else if (!canAnyPegMove()) {
       setIsGameLost(true);
       setFeedbackMessage("No more moves.");
@@ -187,7 +186,7 @@ function Game({
       try {
         const res = analyze(board, {
           target: currentLevelData.targetPegsRemaining,
-          goal: currentLevelData.goalCell,
+          goal: currentLevelData.goalCells.length ? currentLevelData.goalCells : null,
           maxStates: 60000,
           full: false,
         });
@@ -431,7 +430,7 @@ function Game({
         onCellClick={handleCellClick}
         isHammerModeActive={isHammerModeActive}
         hintMove={hintMove}
-        goalCell={currentLevelData.goalCell}
+        goalCells={currentLevelData.goalCells}
       />
       {isGameWon && (
         <div className="win-banner" role="status" aria-live="polite">

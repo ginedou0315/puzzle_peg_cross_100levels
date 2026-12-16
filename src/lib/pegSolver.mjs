@@ -5,8 +5,8 @@
 //
 // Board format: 2D array. 0 = not playable, 1 = empty hole, 2 = peg, 3 = rock (blocked: no landing, no jumping over).
 // A move jumps a peg orthogonally over an adjacent peg into an empty hole.
-// A position is "won" when no move is possible and exactly `target` pegs remain
-// (and, for star levels, one of them sits on the `goal` cell [row, col]).
+// A position is "won" as soon as exactly `target` pegs remain and every star (`goal`) holds one of them.
+// `goal` is a cell [row, col], a list of cells (twin stars), or null. With target 1 this is the classic rule.
 
 const MAX_CELLS = 53; // up to 53 playable cells use two 32-bit ints (fast); larger boards use BigInt
 const LO_BITS = 24;
@@ -58,12 +58,17 @@ export function compile(board, goal = null) {
       lo |= l; hi |= h;
     }
   });
-  // Star levels: the goal cell must hold a peg at the end.
+  // Star levels: every star cell must hold a peg at the end.
   let gLo = 0, gHi = 0, gBig = 0n;
-  if (goal) {
-    const gi = index.get(goal[0] + "," + goal[1]);
+  const goals = !goal ? [] : Array.isArray(goal[0]) ? goal : [goal];
+  for (const g of goals) {
+    const gi = index.get(g[0] + "," + g[1]);
     if (gi === undefined) throw new Error("goal cell is not on the board");
-    if (big) gBig = 1n << BigInt(gi); else [gLo, gHi] = bitMasks(gi);
+    if (big) gBig |= 1n << BigInt(gi);
+    else {
+      const [l, h] = bitMasks(gi);
+      gLo |= l; gHi |= h;
+    }
   }
   return { cells, moves, lo, hi, pegs, big, state, gLo, gHi, gBig };
 }
@@ -110,10 +115,10 @@ function analyzeBig(p, { target, maxStates, full }) {
     if (memo.size >= maxStates) { capped = true; return false; }
     const ms = legal(st);
     let win;
-    if (ms.length === 0) {
+    if (pegs <= target) {
       win = pegs === target && onGoal(st);
       if (win && !firstPath) firstPath = stack.slice();
-    } else if (pegs <= target) {
+    } else if (ms.length === 0) {
       win = false;
     } else {
       win = false;
@@ -153,11 +158,11 @@ export function analyze(board, { target = 1, maxStates = 150000, full = true, go
     if (memo.size >= maxStates) { capped = true; return false; }
     const ms = legalMoves(p, lo, hi);
     let win;
-    if (ms.length === 0) {
-      win = pegs === target && onGoal(lo, hi);
+    if (pegs <= target) {
+      win = pegs === target && onGoal(lo, hi); // target reached: won if every star holds a peg
       if (win && !firstPath) firstPath = stack.slice();
-    } else if (pegs <= target) {
-      win = false; // moves left but already at/below target: cannot end on target
+    } else if (ms.length === 0) {
+      win = false; // stuck with too many pegs
     } else {
       win = false;
       for (const m of ms) {
