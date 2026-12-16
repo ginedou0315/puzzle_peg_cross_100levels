@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Social preview (1200x630). Re-render with: python3 tools/og/render-og.py -->
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:"DejaVu Sans",Verdana,sans-serif}
+  .bg{position:absolute;inset:0;background:#fff4e0;overflow:hidden}
+  .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75}
+  .t{position:absolute;left:70px;top:118px}
+  h1{margin:0;font-size:92px;line-height:1.12;font-weight:800;letter-spacing:-1px}
+  h1 .a{color:#4b2fd6;display:block}
+  h1 .b{color:#ff3b5c;display:block}
+  p{margin:22px 0 0;font-size:34px;line-height:1.35;color:#2a2158}
+  .chips{display:flex;gap:14px;margin-top:40px}
+  .chip{color:#fff;font-weight:700;font-size:30px;padding:10px 22px;border-radius:999px}
+  .board{position:absolute;left:722px;top:96px;width:416px;height:416px;border-radius:30px;background:#3a2d96;
+         box-shadow:0 0 0 6px #fff,10px 14px 0 6px #1c1450}
+  .peg,.hole,.rock,.star{position:absolute;width:60px;height:60px;border-radius:50%}
+  .peg::before{content:"";position:absolute;left:12px;top:9px;width:20px;height:14px;border-radius:50%;background:rgba(255,255,255,.65)}
+  .peg{box-shadow:0 6px 0 rgba(0,0,0,.35)}
+  .hole{background:#1c1452;box-shadow:inset 0 0 0 3px #4d43b8}
+  .star{background:#1c1452;box-shadow:inset 0 0 0 3px #ffd23f,0 0 18px 4px rgba(255,210,63,.6);color:#ffd23f;font-size:40px;line-height:60px;text-align:center}
+  .rock{width:62px;height:52px;border-radius:46% 54% 42% 58%/58% 46% 54% 42%;transform:rotate(-8deg);
+        background:linear-gradient(160deg,#c9c3dd,#8a82a8 60%,#6b6489);box-shadow:0 5px 0 #2a2366}
+</style></head><body>
+<div class="bg">
+  <div class="blob" style="left:-120px;top:-140px;width:520px;height:440px;background:#ffb3c8"></div>
+  <div class="blob" style="left:-80px;top:430px;width:480px;height:380px;background:#ffe0a3"></div>
+  <div class="blob" style="left:880px;top:-160px;width:520px;height:420px;background:#b9dcf2"></div>
+  <div class="blob" style="left:860px;top:470px;width:520px;height:360px;background:#bff0c9"></div>
+</div>
+<div class="t">
+  <h1><span class="a">Peg Puzzle</span><span class="b">World</span></h1>
+  <p>Jump pegs. Clear the board.<br>Leave just one!</p>
+  <div class="chips"><span class="chip" style="background:#12b886">140 levels</span><span class="chip" style="background:#3070f0">28 worlds</span></div>
+</div>
+<div class="board" id="b"></div>
+<script>
+  // 5x5 grid of 60px cells, 74px pitch, centred in the 416px board
+  const C={r:"#ff3b5c",v:"#8a3ff0",y:"#ffb703",p:"#f25ab4",b:"#3070f0",g:"#12b886"};
+  const L=["..r..",".vov.","pyRyp",".b*b.","..g.."];  // o hole, * star, R rock
+  const b=document.getElementById("b"), pitch=74, off=(416-4*pitch-60)/2;
+  L.forEach((row,r)=>[...row].forEach((ch,c)=>{ if(ch===".")return;
+    const d=document.createElement("div"); d.style.left=off+c*pitch+"px"; d.style.top=off+r*pitch+"px";
+    if(ch==="o")d.className="hole"; else if(ch==="*"){d.className="star";d.textContent="★";}
+    else if(ch==="R"){d.className="rock";d.style.top=off+r*pitch+4+"px";}
+    else {d.className="peg";d.style.background=`radial-gradient(circle at 35% 30%, #fff8 0 8%, ${C[ch]} 45%)`;d.style.backgroundColor=C[ch];}
+    b.appendChild(d); }));
+</script>
+</body></html>
