@@ -172,7 +172,7 @@ describe("star levels (101+): the last peg must finish on the ★", () => {
     const l = levels[100];
     expect(screen.getByText(/Level 101:/)).toBeInTheDocument();
     expect(screen.getByText("Grandmaster")).toBeInTheDocument();
-    expect(screen.getByLabelText(/star: finish your last peg here/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/star: a peg must finish here/)).toBeInTheDocument();
     const playable = [];
     l.boardSetup.forEach((row, r) => row.forEach((v, c) => v !== 0 && playable.push(`${r},${c}`)));
     const grid = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
@@ -307,5 +307,106 @@ describe("lives: starting a level over costs 1, they refill every 30 minutes", (
     fireEvent.click(screen.getByRole("button", { name: /Use 1 ♥ and start over/ }));
     expect(screen.getByText(/Level 2:/)).toBeInTheDocument();
     expect(livesBtn().getAttribute("aria-label")).toMatch(/^2 lives/);
+  });
+});
+
+describe("twin stars (141+): finish with 2 pegs, one on each ★", () => {
+  const twins = levels.filter((l) => l.goalCells.length === 2);
+
+  test("levels 141-160 are twin-star levels with rocks, and each stored solution ends on both stars", () => {
+    expect(twins.length).toBeGreaterThanOrEqual(20);
+    expect(twins[0].id).toBe(141);
+    expect(twins[0].description).toMatch(/twin stars/);
+    for (const l of twins) {
+      expect(l.targetPegsRemaining).toBe(2);
+      expect(l.boardSetup.some((row) => row.includes(3))).toBe(true);
+      const b = l.boardSetup.map((r) => [...r]);
+      for (const { from, over, to } of l.solution) {
+        b[from[0]][from[1]] = 1; b[over[0]][over[1]] = 1; b[to[0]][to[1]] = 2;
+      }
+      expect(b.flat().filter((v) => v === 2).length).toBe(2);
+      for (const [r, c] of l.goalCells) expect(b[r][c]).toBe(2);
+    }
+  });
+
+  test("the solver needs a peg on every star, and wins as soon as both are filled", () => {
+    // two pegs already on both stars, with a jump still possible: that's a win, not "keep going"
+    expect(analyze([[2, 2, 1]], { target: 2, goal: [[0, 0], [0, 1]] }).solved).toBe(true);
+    expect(analyze([[2, 2, 1, 2]], { target: 2, goal: [[0, 2], [0, 3]] }).solved).toBe(true);
+    expect(analyze([[2, 2, 1, 2]], { target: 2, goal: [[0, 0], [0, 3]] }).solved).toBe(false);
+  });
+
+  test("level 141 shows two stars, and the stored solution wins", () => {
+    localStorage.setItem("pegPuzzleCross_progress_v2", JSON.stringify({ stars: {}, maxUnlocked: 140, lastLevel: 140, sound: false }));
+    render(<App />);
+    const l = levels[140];
+    expect(screen.getByText(/Level 141:/)).toBeInTheDocument();
+    expect(screen.getByText("Legend")).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/star: a peg must finish here/).length).toBe(2);
+    const playable = [];
+    l.boardSetup.forEach((row, r) => row.forEach((v, c) => (v === 1 || v === 2) && playable.push(`${r},${c}`)));
+    const grid = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+    const cellAt = ([r, c]) => grid()[playable.indexOf(`${r},${c}`)];
+    for (const { from, to } of l.solution) {
+      fireEvent.click(cellAt(from));
+      fireEvent.click(cellAt(to));
+    }
+    expect(screen.getByText(/Level 141 Complete!/)).toBeInTheDocument();
+  });
+});
+
+describe("hints: 3 for the whole game, then the hint shop", () => {
+  const hintBtn = () => screen.getByRole("button", { name: /^(Hint, \d+ left|Out of hints)/ });
+  const cells = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+
+  test("a hint that shows a move uses one; tapping again or tapping a peg doesn't", async () => {
+    render(<App />);
+    expect(hintBtn()).toHaveAccessibleName("Hint, 3 left");
+    fireEvent.click(hintBtn());
+    await screen.findByText(/2 hints left/);
+    expect(hintBtn()).toHaveAccessibleName("Hint, 2 left");
+    expect(localStorage.getItem("pegPuzzleCross_hints")).toBe("2");
+    fireEvent.click(cells()[0]); // a stray tap keeps the paid highlight
+    fireEvent.click(hintBtn()); // same suggestion again: free
+    expect(hintBtn()).toHaveAccessibleName("Hint, 2 left");
+  });
+
+  test("no move to show (off the winning line) costs nothing", async () => {
+    // find the first level with an opening jump that can't be won from but still leaves moves
+    let found = null;
+    for (const [i, l] of levels.slice(0, 40).entries()) {
+      const b = l.boardSetup;
+      b.forEach((row, r) => row.forEach((v, c) => {
+        for (const [dr, dc] of [[0, 2], [0, -2], [2, 0], [-2, 0]]) {
+          if (found || v !== 2 || b[r + dr]?.[c + dc] !== 1 || b[r + dr / 2]?.[c + dc / 2] !== 2) continue;
+          const n = b.map((x) => [...x]);
+          n[r][c] = 1; n[r + dr / 2][c + dc / 2] = 1; n[r + dr][c + dc] = 2;
+          const a = analyze(n);
+          if (!a.solved && a.states > 1) found = { i, from: [r, c], to: [r + dr, c + dc] };
+        }
+      }));
+      if (found) break;
+    }
+    expect(found).not.toBeNull();
+    localStorage.setItem("pegPuzzleCross_progress_v2", JSON.stringify({ stars: {}, maxUnlocked: found.i, lastLevel: found.i, sound: false }));
+    render(<App />);
+    const l = levels[found.i];
+    const playable = [];
+    l.boardSetup.forEach((row, r) => row.forEach((v, c) => (v === 1 || v === 2) && playable.push(`${r},${c}`)));
+    fireEvent.click(cells()[playable.indexOf(found.from.join(","))]);
+    fireEvent.click(cells()[playable.indexOf(found.to.join(","))]);
+    fireEvent.click(hintBtn());
+    await screen.findByText(/winning line|can't be solved|couldn't find|No solution is possible/);
+    expect(hintBtn()).toHaveAccessibleName("Hint, 3 left");
+  });
+
+  test("at 0 the button opens the hint shop, and buying adds to the count", () => {
+    localStorage.setItem("pegPuzzleCross_hints", "0");
+    render(<App />);
+    fireEvent.click(hintBtn());
+    expect(screen.getByRole("dialog", { name: "Out of hints!" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Get 5 hints" }));
+    expect(hintBtn()).toHaveAccessibleName("Hint, 5 left");
+    expect(localStorage.getItem("pegPuzzleCross_hints")).toBe("5");
   });
 });

@@ -12,6 +12,8 @@
 // Rules:
 //   "star":       the last peg must finish on a marked hole (stored as `g`, the flat cell index). The star is the cell
 //                 the stored solution ends on, so every star level is guaranteed solvable.
+//   "twin-stars-rocks": end with 2 pegs, one on each of two stars (`t: 2`, `g` is a list), plus rocks. The stored
+//                 solution is the 1-peg solution minus its last jump; the stars are where its last 2 pegs stand.
 //   "star-rocks": star rule + rocks ("3" in the rows): blocked holes no peg can land on or jump over. Rocks only go on
 //                 holes the stored solution never uses (so it stays valid), chosen one by one to cut the most winning
 //                 lines from the endgame. Each world sets how many rocks its levels get (`rocks`).
@@ -51,16 +53,16 @@ function replay(rows, sol, stopAt) {
     b[to[0]][to[1]] = 2;
     pegs--;
   }
-  let end = null;
-  b.forEach((row, r) => row.forEach((v, c) => v === 2 && (end = [r, c])));
-  return { snap, end, left: pegs };
+  const ends = [];
+  b.forEach((row, r) => row.forEach((v, c) => v === 2 && ends.push([r, c])));
+  return { snap, end: ends[ends.length - 1] || null, ends, left: pegs };
 }
 
 /** Share (0..1) of positions reachable from the endgame that can still be won. Lower = harder. null if too big. */
-function tightness(rows, sol, goal) {
+function tightness(rows, sol, goal, target = 1) {
   const { snap } = replay(rows, sol, ENDGAME_PEGS);
   if (!snap) return null;
-  const a = analyze(snap, { target: 1, goal, full: true, maxStates: 400000 });
+  const a = analyze(snap, { target, goal, full: true, maxStates: 400000 });
   if (a.capped || !a.solved) return null;
   return a.winStates / a.states;
 }
@@ -89,7 +91,7 @@ function jam(rows) {
 function addRocks(cand, n) {
   let rows = cand.rows;
   let score = jam(rows);
-  let free = rockableCells(rows, cand.p.sol);
+  let free = rockableCells(rows, cand.sol);
   for (let k = 0; k < n; k++) {
     let best = null;
     for (const cell of free) {
@@ -101,10 +103,11 @@ function addRocks(cand, n) {
     score = best.j;
     free = free.filter((c) => c !== best.cell);
   }
-  const tight = tightness(rows, cand.p.sol, cand.end);
+  const tight = tightness(rows, cand.sol, cand.ends, cand.target);
   return tight === null ? null : { ...cand, rows, tight, jamBefore: jam(cand.rows), jamAfter: score };
 }
 const ROCK_CANDIDATES = 30;
+const SCORE_CANDIDATES = 200; // boards scored per peg count and world (pools list boards in a fixed order)
 
 // --- candidate pools (big symmetric boards), minus anything already used ---
 const used = new Set(base.map((l) => canonical(l.r)));
@@ -123,22 +126,28 @@ const worlds = [...baseWorlds];
 let prev = null; // { pegs, tight } of the level before
 
 for (const pack of packs) {
-  if (!["star", "star-rocks"].includes(pack.rule)) throw new Error(`pack ${pack.id}: unknown rule "${pack.rule}"`);
+  if (!["star", "star-rocks", "twin-stars-rocks"].includes(pack.rule)) throw new Error(`pack ${pack.id}: unknown rule "${pack.rule}"`);
+  const twin = pack.rule === "twin-stars-rocks";
+  const rocky = pack.rule !== "star";
   let first = true;
   for (const wd of pack.worlds) {
     const w = worlds.length;
     const from = levels.length + 1;
     // score every candidate of this world's shape at the peg counts it needs
     const need = new Set(wd.pegs);
+    const perPegs = {};
     let scored = pool
       .filter((p) => !p.taken && p.name.split(" ")[0] === wd.shape && need.has(p.pegs))
+      .filter((p) => (perPegs[p.pegs] = (perPegs[p.pegs] || 0) + 1) <= SCORE_CANDIDATES) // keep run time sane on big pools
       .map((p) => {
-        const { end } = replay(p.rows, p.sol, -1);
-        const tight = tightness(p.rows, p.sol, end);
-        return tight === null ? null : { p, end, tight, rows: p.rows };
+        const sol = twin ? p.sol.slice(0, -4) : p.sol; // twin stars: stop one jump early, with 2 pegs left
+        const target = twin ? 2 : 1;
+        const { ends } = replay(p.rows, sol, -1);
+        const tight = tightness(p.rows, sol, ends, target);
+        return tight === null ? null : { p, sol, ends, target, tight, rows: p.rows };
       })
       .filter(Boolean);
-    if (pack.rule === "star-rocks") {
+    if (rocky) {
       // rock the tightest boards of each peg count (rocking is the slow part)
       scored = [...need].flatMap((n) =>
         scored.filter((c) => c.p.pegs === n).sort((a, b) => a.tight - b.tight).slice(0, ROCK_CANDIDATES).map((c) => addRocks(c, wd.rocks))
@@ -157,20 +166,21 @@ for (const pack of packs) {
       pick.p.taken = true;
       const width = pick.rows[0].length;
       levels.push({
-        n: pack.rule === "star-rocks" ? `Rocky ${pick.p.name}` : `Star ${pick.p.name}`,
+        n: `${twin ? "Twin" : rocky ? "Rocky" : "Star"} ${pick.p.name}`,
         ...(first && pack.intro ? { d: pack.intro } : {}),
         w,
         r: pick.rows,
-        s: pick.p.sol,
-        q: 6,
-        g: pick.end[0] * width + pick.end[1],
+        s: pick.sol,
+        q: pack.tier ?? 6,
+        ...(pick.target !== 1 ? { t: pick.target } : {}),
+        g: pick.ends.length === 1 ? pick.ends[0][0] * width + pick.ends[0][1] : pick.ends.map(([r, c]) => r * width + c),
         x: pack.id,
         k: Number(pick.tight.toFixed(5)),
       });
       first = false;
       prev = { pegs, tight: pick.tight };
     }
-    worlds.push({ name: wd.name, theme: pack.rule === "star-rocks" ? `★ ${wd.shape} + rocks` : `★ ${wd.shape}`, from, to: levels.length, x: pack.id });
+    worlds.push({ name: wd.name, theme: `${twin ? "★★" : "★"} ${wd.shape}${rocky ? " + rocks" : ""}`, from, to: levels.length, x: pack.id });
   }
 }
 

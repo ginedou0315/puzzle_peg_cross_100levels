@@ -18,9 +18,9 @@ import Cell from "./Cell"; // Ensure Cell.js is in the same directory or path is
  *      cell is clicked, passing the cell's (rowIndex, colIndex).
  *  - isHammerModeActive (boolean): A boolean indicating if the hammer power-up
  *      is currently active in the game. This is passed down to individual Cells.
- *  - goalCell ([row, col] | null): star levels — the hole the last peg must finish on.
+ *  - goalCells ([[row, col], ...]): star levels — the holes a peg must finish on.
  */
-function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintMove, goalCell = null }) {
+function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintMove, goalCells = [] }) {
   // Handle cases where boardState might not be ready (e.g., initial load)
   if (
     !boardState ||
@@ -91,7 +91,7 @@ function Board({ boardState, selectedPeg, onCellClick, isHammerModeActive, hintM
                 }}
                 isHammerModeActive={isHammerModeActive} // Pass the prop down
                 colorIndex={(rowIndex * 2 + colIndex * 3) % 6}
-                isGoal={!!goalCell && goalCell[0] === rowIndex && goalCell[1] === colIndex}
+                isGoal={goalCells.some(([gr, gc]) => gr === rowIndex && gc === colIndex)}
                 hint={
                   hintMove && hintMove.from[0] === rowIndex && hintMove.from[1] === colIndex
                     ? "from"

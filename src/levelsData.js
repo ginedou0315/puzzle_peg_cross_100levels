@@ -25,13 +25,17 @@ export const levels = data.levels.map((l, i) => {
   const boardSetup = l.r.map((row) => [...row].map(Number));
   const target = l.t ?? 1;
   const width = boardSetup[0].length;
-  const goalCell = l.g === undefined ? null : [Math.floor(l.g / width), l.g % width]; // star levels: finish here
+  // star levels: `g` is one flat cell index, or a list of them (twin stars); a peg must finish on each
+  const goalCells = l.g === undefined ? [] : [].concat(l.g).map((i) => [Math.floor(i / width), i % width]);
+  const goalCell = goalCells[0] || null;
   return {
     id: i + 1,
     name: l.n,
     description:
       l.d ||
-      (goalCell
+      (goalCells.length > 1
+        ? `Finish with ${target} pegs, one on each ★.`
+        : goalCell
         ? l.r.some((row) => row.includes("3"))
           ? "Steer around the rocks and finish on the ★."
           : "Finish with your last peg on the ★."
@@ -40,7 +44,8 @@ export const levels = data.levels.map((l, i) => {
     targetPegsRemaining: target,
     world: l.w,
     difficulty: l.q, // tier 1 (easy) .. 6 (grandmaster)
-    goalCell, // [row, col] or null
+    goalCell, // [row, col] or null (the first star)
+    goalCells, // every star: [[row, col], ...]
     solution: decodeSolution(l.s, boardSetup[0].length),
     originalId: l.o ?? null, // position in the original 36-level list, if this is one of the handmade levels
   };

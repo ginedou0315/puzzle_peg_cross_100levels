@@ -1,7 +1,7 @@
 // src/components/GameInfo.js
 import React from "react";
 
-const TIERS = ["", "Easy", "Medium", "Hard", "Expert", "Master", "Grandmaster"];
+const TIERS = ["", "Easy", "Medium", "Hard", "Expert", "Master", "Grandmaster", "Legend"];
 
 function GameInfo({ levelName, levelDescription, worldName, tier, pegsRemaining, movesCount }) {
   return (
