@@ -6,6 +6,9 @@ import LevelMap from "./components/LevelMap";
 import { levels, worlds } from "./levelsData";
 import { loadProgress, saveProgress, clearProgress, totalStars } from "./lib/storage";
 import { setSoundEnabled } from "./lib/sound";
+import { MAX_LIVES, add, countdown, fullLives, parseLives, settle, spend } from "./lib/lives";
+import { clearAttempt, hasStartedAttempt } from "./lib/attempt";
+import LivesModal from "./components/LivesModal";
 
 const TOTAL_GLOBAL_FREE_UNDOS = 3; // Global free undos for the entire game session
 export const STARTING_HAMMERS = 5; // Free hammers for the WHOLE game. They never refill — once used, more must be bought.
@@ -30,6 +33,10 @@ function App() {
   const [globalFreeUndosRemaining, setGlobalFreeUndosRemaining] = useState(TOTAL_GLOBAL_FREE_UNDOS);
   const [hammers, setHammers] = useState(STARTING_HAMMERS); // one shared hammer wallet for all levels
   const [showMap, setShowMap] = useState(false);
+  const [lives, setLives] = useState(fullLives); // { lives, refillAt } — starting a level over costs 1
+  const [now, setNow] = useState(() => Date.now());
+  const [livesModal, setLivesModal] = useState(null); // { mode: "confirm" | "shop", action?, onConfirm? }
+  const [gameKey, setGameKey] = useState(0); // bump to start the current level on a fresh board
 
   // Load saved game
   useEffect(() => {
@@ -42,7 +49,29 @@ function App() {
     // Move them to the single wallet once: the 5 starting hammers plus anything they had bought.
     const saved = readInt("hammers", NaN);
     setHammers(Number.isNaN(saved) ? STARTING_HAMMERS + Math.max(0, readInt("purchasedHammers", 0)) : Math.max(0, saved));
+    let savedLives = null;
+    try {
+      savedLives = localStorage.getItem(`${LOCAL_STORAGE_PREFIX}lives`);
+    } catch {
+      /* storage unavailable */
+    }
+    setLives(settle(savedLives === null ? fullLives() : parseLives(savedLives), Date.now()));
   }, []);
+
+  // Lives refill on a clock: tick every second while a life is on its way.
+  const refilling = lives.lives < MAX_LIVES;
+  useEffect(() => {
+    if (!refilling) return undefined;
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      setLives((s) => {
+        const n = settle(s, t);
+        return n.lives === s.lives && n.refillAt === s.refillAt ? s : n;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [refilling]);
 
   // Save game
   useEffect(() => {
@@ -52,10 +81,45 @@ function App() {
       localStorage.setItem(`${LOCAL_STORAGE_PREFIX}globalFreeUndosRemaining`, String(globalFreeUndosRemaining));
       localStorage.setItem(`${LOCAL_STORAGE_PREFIX}hammers`, String(hammers));
       localStorage.removeItem(`${LOCAL_STORAGE_PREFIX}purchasedHammers`);
+      localStorage.setItem(`${LOCAL_STORAGE_PREFIX}lives`, JSON.stringify(lives));
     } catch {
       /* storage unavailable: play on without saving */
     }
-  }, [progress, currentLevelIndex, globalFreeUndosRemaining, hammers]);
+  }, [progress, currentLevelIndex, globalFreeUndosRemaining, hammers, lives]);
+
+  /** Starting over costs a life: ask first (or show the lives shop when there are none), then run `startOver`. */
+  const requestStartOver = useCallback((action, startOver) => {
+    setNow(Date.now());
+    setLivesModal({ mode: "confirm", action, onConfirm: startOver });
+  }, []);
+
+  const confirmStartOver = () => {
+    const t = Date.now();
+    const spent = spend(lives, t);
+    if (!spent) return; // the modal is already showing the shop
+    setNow(t);
+    setLives(spent);
+    const startOver = livesModal.onConfirm;
+    setLivesModal(null);
+    startOver();
+  };
+
+  const buyLives = (qty) => {
+    // Mock store: swap for a real in-app purchase when ready.
+    const t = Date.now();
+    setNow(t);
+    setLives((s) => add(s, qty, t));
+    // bought while trying to start over: go back to the "start over?" question; otherwise just close
+    setLivesModal((m) => (m && m.mode === "confirm" ? m : null));
+  };
+
+  /** Open a level on a fresh board. */
+  const startLevel = (index) => {
+    clearAttempt();
+    setCurrentLevelIndex(index);
+    setGameKey((k) => k + 1);
+    setShowMap(false);
+  };
 
   const handleLevelComplete = useCallback((levelIndex, stars) => {
     setProgress((p) => {
@@ -70,8 +134,13 @@ function App() {
 
   const handleSelectLevel = (index) => {
     if (index >= 0 && index < levels.length && (UNLOCK_ALL || index <= progress.maxUnlocked)) {
-      setCurrentLevelIndex(index);
-      setShowMap(false);
+      if (index === currentLevelIndex && hasStartedAttempt()) {
+        setShowMap(false); // just go back to the board you're on
+      } else if (hasStartedAttempt()) {
+        requestStartOver("Leave this level", () => startLevel(index));
+      } else {
+        startLevel(index);
+      }
     }
   };
 
@@ -111,7 +180,7 @@ function App() {
   const resetAllGameData = () => {
     if (
       window.confirm(
-        "Are you sure you want to reset all game data? This will clear your level progress, stars, undos and hammers (you will get your 5 starting hammers back)."
+        "Are you sure you want to reset all game data? This will clear your level progress, stars, undos, hammers and lives (you will get your 5 starting hammers and 3 lives back)."
       )
     ) {
       clearProgress();
@@ -119,6 +188,9 @@ function App() {
       setCurrentLevelIndex(0);
       setGlobalFreeUndosRemaining(TOTAL_GLOBAL_FREE_UNDOS);
       setHammers(STARTING_HAMMERS);
+      setLives(fullLives());
+      clearAttempt();
+      setGameKey((k) => k + 1);
       alert("All game data has been reset!");
     }
   };
@@ -139,6 +211,23 @@ function App() {
       <header>
         <h1 className="game-title">Peg Puzzle Cross - Levels Challenge</h1>
         <div className="header-actions">
+          <button
+            className={`lives-button ${lives.lives === 0 ? "empty" : ""}`}
+            onClick={() => {
+              setNow(Date.now());
+              setLivesModal({ mode: "shop" });
+            }}
+            aria-label={`${lives.lives} ${lives.lives === 1 ? "life" : "lives"}${
+              countdown(lives, now) ? `, next in ${countdown(lives, now)}` : ""
+            }`}
+            title="Lives: starting a level over uses one"
+          >
+            <span className="lives-heart" aria-hidden="true">♥</span>
+            <span className="lives-count" aria-hidden="true">{lives.lives}</span>
+            {countdown(lives, now) && (
+              <span className="lives-countdown" aria-hidden="true">{countdown(lives, now)}</span>
+            )}
+          </button>
           <button className="map-button" onClick={() => setShowMap(true)}>
             🗺 Levels
           </button>
@@ -157,7 +246,8 @@ function App() {
         <Game
           currentLevelIndex={currentLevelIndex}
           setCurrentLevelIndex={setCurrentLevelIndex}
-          key={currentLevelIndex} // Only remount Game when level changes
+          key={`${currentLevelIndex}-${gameKey}`} // remount on a new level or a fresh start
+          onRequestStartOver={requestStartOver}
           globalFreeUndosRemaining={globalFreeUndosRemaining}
           onConsumeGlobalUndo={handleConsumeGlobalUndo}
           onPurchaseGlobalUndos={handlePurchaseGlobalUndos}
@@ -180,10 +270,21 @@ function App() {
           onClose={() => setShowMap(false)}
         />
       )}
+      {livesModal && (
+        <LivesModal
+          mode={livesModal.mode}
+          action={livesModal.action}
+          lives={lives.lives}
+          timer={countdown(lives, now)}
+          onConfirm={confirmStartOver}
+          onBuy={buyLives}
+          onClose={() => setLivesModal(null)}
+        />
+      )}
       <footer>
         <p>
           ★ {totalStars(progress)}/{levels.length * 3} &nbsp;|&nbsp; Completed {completed}/{levels.length} &nbsp;|&nbsp; Free
-          Undos: {globalFreeUndosRemaining} &nbsp;|&nbsp; Hammers: {hammers}
+          Undos: {globalFreeUndosRemaining} &nbsp;|&nbsp; Hammers: {hammers} &nbsp;|&nbsp; Lives: {lives.lives}
         </p>
         <p>
           <button className="link-button" onClick={resetAllGameData} title="Reset all game progress">

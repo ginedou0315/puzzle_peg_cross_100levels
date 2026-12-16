@@ -815,3 +815,63 @@ footer { color: var(--text-secondary-color); }
   transform: rotate(-8deg);
 }
 .cell.rock:nth-child(odd) .rock-stone { transform: rotate(11deg); border-radius: 55% 45% 60% 40% / 45% 58% 42% 55%; }
+
+/* --- lives: starting a level over uses one; they refill every 30 minutes --- */
+.lives-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 14px 6px 10px;
+  border: 2px solid #ffd0dc;
+  border-radius: 999px;
+  background: #fff;
+  color: #c2185b;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 1em;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #f6b8c9;
+  font-variant-numeric: tabular-nums;
+}
+.lives-button:active { transform: translateY(3px); box-shadow: 0 1px 0 #f6b8c9; }
+.lives-button:focus-visible { outline: 3px solid #e91e63; outline-offset: 2px; }
+.lives-heart { font-size: 1.35em; line-height: 1; color: #ff2e63; text-shadow: 0 2px 0 #b0103f; }
+.lives-countdown {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: #8a1c46;
+  background: #ffe3ec;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.lives-button.empty { border-color: #ff8fab; animation: hammer-nudge 2.4s ease-in-out infinite; }
+.lives-button.empty .lives-heart { color: #d7cfe6; text-shadow: none; }
+
+/* the ♥1 tag on Reset / Try Again when starting over will use a life */
+.game-controls button.costs-life { display: inline-flex; align-items: center; gap: 8px; }
+.life-cost {
+  background: #fff;
+  color: #ff2e63;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.8em;
+  font-weight: 800;
+}
+
+.modal-content.lives-modal { max-width: 440px; padding: 22px 22px 20px; }
+.lives-hearts { display: flex; justify-content: center; gap: 6px; margin-bottom: 4px; }
+.lives-hearts .heart { font-size: 34px; line-height: 1; }
+.lives-hearts .heart.on { color: #ff2e63; text-shadow: 0 3px 0 #b0103f; animation: heart-beat 1.6s ease-in-out infinite; }
+.lives-hearts .heart.off { color: #e4def0; }
+.lives-hearts .heart.on:nth-child(2) { animation-delay: 0.15s; }
+.lives-hearts .heart.on:nth-child(3) { animation-delay: 0.3s; }
+.lives-modal p { margin: 0 0 16px; }
+.lives-timer { font-variant-numeric: tabular-nums; color: #c2185b; }
+.lives-pack { border-color: #ffc6d6; background: linear-gradient(170deg, #fff5f8, #ffe0ea); box-shadow: 0 4px 0 #f6b3c7; color: #7a1036; }
+.lives-pack:hover { border-color: #ff2e63; }
+.lives-pack:active { box-shadow: 0 1px 0 #f6b3c7; }
+.lives-pack .hammer-pack-qty { color: #e01e5a; }
+.lives-modal .modal-actions { margin-top: 18px; justify-content: center; flex-wrap: wrap; }
+@keyframes heart-beat { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.15); } 90% { transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .lives-hearts .heart.on, .lives-button.empty { animation: none; } }
