@@ -1,0 +1,111 @@
+{
+  "_readme": "Level packs added AFTER the base game (tools/config.json). Packs are appended in this order and never change earlier levels. Add a new pack at the end to grow the game; run `npm run levels:extend`.",
+  "packs": [
+    {
+      "id": "stars-1",
+      "rule": "star",
+      "intro": "New rule! Your last peg must finish on the \u2605.",
+      "worlds": [
+        {
+          "name": "Aurora",
+          "shape": "Octagon",
+          "pegs": [
+            35,
+            35,
+            35,
+            36,
+            36
+          ]
+        },
+        {
+          "name": "Reef",
+          "shape": "Crossboard",
+          "pegs": [
+            36,
+            37,
+            37,
+            37,
+            37
+          ]
+        },
+        {
+          "name": "Tundra",
+          "shape": "Ring",
+          "pegs": [
+            38,
+            38,
+            38,
+            38,
+            39
+          ]
+        },
+        {
+          "name": "Bazaar",
+          "shape": "Fortress",
+          "pegs": [
+            39,
+            39,
+            40,
+            40,
+            40
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rocks-1",
+      "rule": "star-rocks",
+      "intro": "New: rocks! Pegs can't land on a rock or jump over it. Finish on the \u2605.",
+      "worlds": [
+        {
+          "name": "Observatory",
+          "shape": "Block",
+          "rocks": 2,
+          "pegs": [
+            41,
+            41,
+            41,
+            42,
+            42
+          ]
+        },
+        {
+          "name": "Archipelago",
+          "shape": "Octagon",
+          "rocks": 3,
+          "pegs": [
+            42,
+            42,
+            43,
+            43,
+            43
+          ]
+        },
+        {
+          "name": "Ember",
+          "shape": "Ring",
+          "rocks": 3,
+          "pegs": [
+            44,
+            44,
+            44,
+            44,
+            45
+          ]
+        },
+        {
+          "name": "Mirage",
+          "shape": "Fortress",
+          "rocks": 4,
+          "pegs": [
+            45,
+            45,
+            46,
+            46,
+            46
+          ]
+        }
+      ]
+    }
+  ]
+}

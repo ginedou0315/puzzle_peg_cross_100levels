@@ -22,7 +22,11 @@ export function getHint(level, board) {
     if (k < level.solution.length) b = applyMove(b, level.solution[k]);
   }
   const playable = board.flat().filter(Boolean).length;
-  return findHint(board, { target: level.targetPegsRemaining, maxStates: playable > 53 ? 120000 : 400000 });
+  return findHint(board, {
+    target: level.targetPegsRemaining,
+    goal: level.goalCell,
+    maxStates: playable > 53 ? 120000 : 400000,
+  });
 }
 
 const keyOf = (b) => b.map((r) => r.join("")).join("|");

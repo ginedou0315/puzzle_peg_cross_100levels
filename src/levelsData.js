@@ -1,7 +1,7 @@
 // src/levelsData.js
 // Levels grouped in worlds (size set in tools/config.json). The data lives in levels.generated.json (built by
 // tools/build-levels.mjs); this file decodes it into the shape the game uses.
-//   boardSetup: 0 = not playable, 1 = empty hole, 2 = peg
+//   boardSetup: 0 = not playable, 1 = empty hole, 2 = peg, 3 = rock (can't land on it or jump over it)
 import data from "./levels.generated.json";
 
 const ALPHA = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
@@ -24,14 +24,23 @@ export const worlds = data.worlds.map((w, i) => ({ ...w, index: i, blurb: `Patte
 export const levels = data.levels.map((l, i) => {
   const boardSetup = l.r.map((row) => [...row].map(Number));
   const target = l.t ?? 1;
+  const width = boardSetup[0].length;
+  const goalCell = l.g === undefined ? null : [Math.floor(l.g / width), l.g % width]; // star levels: finish here
   return {
     id: i + 1,
     name: l.n,
-    description: l.d || `Leave ${target} peg${target === 1 ? "" : "s"}.`,
+    description:
+      l.d ||
+      (goalCell
+        ? l.r.some((row) => row.includes("3"))
+          ? "Steer around the rocks and finish on the ★."
+          : "Finish with your last peg on the ★."
+        : `Leave ${target} peg${target === 1 ? "" : "s"}.`),
     boardSetup,
     targetPegsRemaining: target,
     world: l.w,
-    difficulty: l.q, // tier 1 (easy) .. 5 (expert)
+    difficulty: l.q, // tier 1 (easy) .. 6 (grandmaster)
+    goalCell, // [row, col] or null
     solution: decodeSolution(l.s, boardSetup[0].length),
     originalId: l.o ?? null, // position in the original 36-level list, if this is one of the handmade levels
   };
