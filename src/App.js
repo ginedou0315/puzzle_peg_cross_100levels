@@ -198,7 +198,7 @@ function App() {
   if (!progress) {
     return (
       <div className="app-container loading-screen">
-        <p>Loading Peg Puzzle Challenge...</p>
+        <p>Loading Peg Puzzle World...</p>
       </div>
     );
   }
@@ -209,7 +209,7 @@ function App() {
   return (
     <div className="app-container">
       <header>
-        <h1 className="game-title">Peg Puzzle Cross - Levels Challenge</h1>
+        <h1 className="game-title">Peg Puzzle World</h1>
         <div className="header-actions">
           <button
             className={`lives-button ${lives.lives === 0 ? "empty" : ""}`}

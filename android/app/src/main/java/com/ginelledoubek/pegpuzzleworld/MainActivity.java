@@ -1,4 +1,4 @@
-package gnl.gdoubek.puzzlepegcross;
+package com.ginelledoubek.pegpuzzleworld;
 
 import com.getcapacitor.BridgeActivity;
 

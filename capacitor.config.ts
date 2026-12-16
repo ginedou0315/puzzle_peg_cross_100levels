@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'gnl.gdoubek.puzzlepegcross',
-  appName: 'Puzzle_Peg_Cross',
+  appId: 'com.ginelledoubek.pegpuzzleworld',
+  appName: 'Peg Puzzle World',
   webDir: 'build'
 };
 

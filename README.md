@@ -1,4 +1,4 @@
-# Peg Puzzle Cross
+# Peg Puzzle World
 
 A peg-solitaire puzzle game (React + Capacitor). Jump a peg orthogonally over an adjacent peg into an empty hole to
 remove it; clear the board down to a single peg. **Every level is verified solvable.**
