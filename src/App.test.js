@@ -354,3 +354,59 @@ describe("twin stars (141+): finish with 2 pegs, one on each ★", () => {
     expect(screen.getByText(/Level 141 Complete!/)).toBeInTheDocument();
   });
 });
+
+describe("hints: 3 for the whole game, then the hint shop", () => {
+  const hintBtn = () => screen.getByRole("button", { name: /^(Hint, \d+ left|Out of hints)/ });
+  const cells = () => screen.getAllByRole("button").filter((b) => /^(Peg|Empty hole|Selected)/.test(b.getAttribute("aria-label") || ""));
+
+  test("a hint that shows a move uses one; tapping again or tapping a peg doesn't", async () => {
+    render(<App />);
+    expect(hintBtn()).toHaveAccessibleName("Hint, 3 left");
+    fireEvent.click(hintBtn());
+    await screen.findByText(/2 hints left/);
+    expect(hintBtn()).toHaveAccessibleName("Hint, 2 left");
+    expect(localStorage.getItem("pegPuzzleCross_hints")).toBe("2");
+    fireEvent.click(cells()[0]); // a stray tap keeps the paid highlight
+    fireEvent.click(hintBtn()); // same suggestion again: free
+    expect(hintBtn()).toHaveAccessibleName("Hint, 2 left");
+  });
+
+  test("no move to show (off the winning line) costs nothing", async () => {
+    // find the first level with an opening jump that can't be won from but still leaves moves
+    let found = null;
+    for (const [i, l] of levels.slice(0, 40).entries()) {
+      const b = l.boardSetup;
+      b.forEach((row, r) => row.forEach((v, c) => {
+        for (const [dr, dc] of [[0, 2], [0, -2], [2, 0], [-2, 0]]) {
+          if (found || v !== 2 || b[r + dr]?.[c + dc] !== 1 || b[r + dr / 2]?.[c + dc / 2] !== 2) continue;
+          const n = b.map((x) => [...x]);
+          n[r][c] = 1; n[r + dr / 2][c + dc / 2] = 1; n[r + dr][c + dc] = 2;
+          const a = analyze(n);
+          if (!a.solved && a.states > 1) found = { i, from: [r, c], to: [r + dr, c + dc] };
+        }
+      }));
+      if (found) break;
+    }
+    expect(found).not.toBeNull();
+    localStorage.setItem("pegPuzzleCross_progress_v2", JSON.stringify({ stars: {}, maxUnlocked: found.i, lastLevel: found.i, sound: false }));
+    render(<App />);
+    const l = levels[found.i];
+    const playable = [];
+    l.boardSetup.forEach((row, r) => row.forEach((v, c) => (v === 1 || v === 2) && playable.push(`${r},${c}`)));
+    fireEvent.click(cells()[playable.indexOf(found.from.join(","))]);
+    fireEvent.click(cells()[playable.indexOf(found.to.join(","))]);
+    fireEvent.click(hintBtn());
+    await screen.findByText(/winning line|can't be solved|couldn't find|No solution is possible/);
+    expect(hintBtn()).toHaveAccessibleName("Hint, 3 left");
+  });
+
+  test("at 0 the button opens the hint shop, and buying adds to the count", () => {
+    localStorage.setItem("pegPuzzleCross_hints", "0");
+    render(<App />);
+    fireEvent.click(hintBtn());
+    expect(screen.getByRole("dialog", { name: "Out of hints!" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Get 5 hints" }));
+    expect(hintBtn()).toHaveAccessibleName("Hint, 5 left");
+    expect(localStorage.getItem("pegPuzzleCross_hints")).toBe("5");
+  });
+});

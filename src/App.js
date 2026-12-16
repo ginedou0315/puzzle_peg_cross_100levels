@@ -11,6 +11,7 @@ import { clearAttempt, hasStartedAttempt } from "./lib/attempt";
 import LivesModal from "./components/LivesModal";
 
 const TOTAL_GLOBAL_FREE_UNDOS = 3; // Global free undos for the entire game session
+export const STARTING_HINTS = 3; // Free hints for the WHOLE game. They never refill — once used, more must be bought.
 export const STARTING_HAMMERS = 5; // Free hammers for the WHOLE game. They never refill — once used, more must be bought.
 const LOCAL_STORAGE_PREFIX = "pegPuzzleCross_";
 
@@ -32,6 +33,7 @@ function App() {
   const [currentLevelIndex, setCurrentLevelIndex] = useState(0);
   const [globalFreeUndosRemaining, setGlobalFreeUndosRemaining] = useState(TOTAL_GLOBAL_FREE_UNDOS);
   const [hammers, setHammers] = useState(STARTING_HAMMERS); // one shared hammer wallet for all levels
+  const [hints, setHints] = useState(STARTING_HINTS); // one shared hint wallet for all levels
   const [showMap, setShowMap] = useState(false);
   const [lives, setLives] = useState(fullLives); // { lives, refillAt } — starting a level over costs 1
   const [now, setNow] = useState(() => Date.now());
@@ -49,6 +51,7 @@ function App() {
     // Move them to the single wallet once: the 5 starting hammers plus anything they had bought.
     const saved = readInt("hammers", NaN);
     setHammers(Number.isNaN(saved) ? STARTING_HAMMERS + Math.max(0, readInt("purchasedHammers", 0)) : Math.max(0, saved));
+    setHints(Math.max(0, readInt("hints", STARTING_HINTS)));
     let savedLives = null;
     try {
       savedLives = localStorage.getItem(`${LOCAL_STORAGE_PREFIX}lives`);
@@ -80,12 +83,13 @@ function App() {
     try {
       localStorage.setItem(`${LOCAL_STORAGE_PREFIX}globalFreeUndosRemaining`, String(globalFreeUndosRemaining));
       localStorage.setItem(`${LOCAL_STORAGE_PREFIX}hammers`, String(hammers));
+      localStorage.setItem(`${LOCAL_STORAGE_PREFIX}hints`, String(hints));
       localStorage.removeItem(`${LOCAL_STORAGE_PREFIX}purchasedHammers`);
       localStorage.setItem(`${LOCAL_STORAGE_PREFIX}lives`, JSON.stringify(lives));
     } catch {
       /* storage unavailable: play on without saving */
     }
-  }, [progress, currentLevelIndex, globalFreeUndosRemaining, hammers, lives]);
+  }, [progress, currentLevelIndex, globalFreeUndosRemaining, hammers, hints, lives]);
 
   /** Starting over costs a life: ask first (or show the lives shop when there are none), then run `startOver`. */
   const requestStartOver = useCallback((action, startOver) => {
@@ -172,6 +176,17 @@ function App() {
     return false;
   };
 
+  const handleConsumeHint = () => {
+    if (hints > 0) {
+      setHints((prev) => prev - 1);
+      return true;
+    }
+    return false;
+  };
+
+  // Mock store: swap for a real in-app purchase when ready.
+  const handlePurchaseHints = (quantity) => setHints((prev) => prev + quantity);
+
   // Mock store: swap the body for a real in-app purchase (e.g. a Capacitor billing plugin) when ready.
   const handlePurchaseHammers = (quantity) => {
     setHammers((prev) => prev + quantity);
@@ -180,7 +195,7 @@ function App() {
   const resetAllGameData = () => {
     if (
       window.confirm(
-        "Are you sure you want to reset all game data? This will clear your level progress, stars, undos, hammers and lives (you will get your 5 starting hammers and 3 lives back)."
+        "Are you sure you want to reset all game data? This will clear your level progress, stars, undos, hints, hammers and lives (you will get your 3 hints, 5 hammers and 3 lives back)."
       )
     ) {
       clearProgress();
@@ -188,6 +203,7 @@ function App() {
       setCurrentLevelIndex(0);
       setGlobalFreeUndosRemaining(TOTAL_GLOBAL_FREE_UNDOS);
       setHammers(STARTING_HAMMERS);
+      setHints(STARTING_HINTS);
       setLives(fullLives());
       clearAttempt();
       setGameKey((k) => k + 1);
@@ -254,6 +270,9 @@ function App() {
           hammersAvailable={hammers}
           onConsumeHammer={handleConsumeHammer}
           onPurchaseHammers={handlePurchaseHammers}
+          hintsAvailable={hints}
+          onConsumeHint={handleConsumeHint}
+          onPurchaseHints={handlePurchaseHints}
           onLevelComplete={handleLevelComplete}
           onOpenMap={() => setShowMap(true)}
           bestStars={level ? progress.stars[level.id] || 0 : 0}
@@ -284,7 +303,7 @@ function App() {
       <footer>
         <p>
           ★ {totalStars(progress)}/{levels.length * 3} &nbsp;|&nbsp; Completed {completed}/{levels.length} &nbsp;|&nbsp; Free
-          Undos: {globalFreeUndosRemaining} &nbsp;|&nbsp; Hammers: {hammers} &nbsp;|&nbsp; Lives: {lives.lives}
+          Undos: {globalFreeUndosRemaining} &nbsp;|&nbsp; Hints: {hints} &nbsp;|&nbsp; Hammers: {hammers} &nbsp;|&nbsp; Lives: {lives.lives}
         </p>
         <p>
           <button className="link-button" onClick={resetAllGameData} title="Reset all game progress">

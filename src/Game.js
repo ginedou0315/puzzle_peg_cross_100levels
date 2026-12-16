@@ -8,8 +8,16 @@ import { getHint, stepsBackToSolution } from "./lib/hints";
 import { analyze } from "./lib/pegSolver.mjs";
 import { play } from "./lib/sound";
 import { clearAttempt, loadAttempt, saveAttempt } from "./lib/attempt";
+import ShopModal from "./components/ShopModal";
 
 // Hammer packs offered once the 5 free hammers (shared by the whole game, never refilled) run out.
+// Hint packs offered once the 3 free hints (shared by the whole game, never refilled) run out.
+export const HINT_PACKS = [
+  { qty: 3, label: "Nudge" },
+  { qty: 5, label: "Bright idea", tag: "Popular" },
+  { qty: 10, label: "Genius", tag: "Best value" },
+];
+
 export const HAMMER_PACKS = [
   { qty: 3, label: "Handful" },
   { qty: 5, label: "Toolbox", tag: "Popular" },
@@ -29,6 +37,9 @@ function Game({
   hammersAvailable, // the player's hammer wallet, shared by every level (from App.js)
   onConsumeHammer,
   onPurchaseHammers,
+  hintsAvailable = 3, // the player's hint wallet, shared by every level (from App.js)
+  onConsumeHint = () => true,
+  onPurchaseHints = () => {},
   onLevelComplete, // (levelIndex, stars) => void
   onOpenMap,
   bestStars,
@@ -46,6 +57,7 @@ function Game({
   const [showPurchaseUndoModal, setShowPurchaseUndoModal] = useState(false);
   const [isHammerModeActive, setIsHammerModeActive] = useState(false);
   const [showPurchaseHammerModal, setShowPurchaseHammerModal] = useState(false);
+  const [showHintShop, setShowHintShop] = useState(false);
   const [hintMove, setHintMove] = useState(null);
   const [assists, setAssists] = useState(0); // undos + hammers + hints used on this attempt
   const [earnedStars, setEarnedStars] = useState(0);
@@ -204,7 +216,6 @@ function Game({
       play("error");
       return;
     }
-    setHintMove(null);
 
     if (isHammerModeActive) {
       if (board[row][col] !== 2) {
@@ -287,7 +298,6 @@ function Game({
     const next = !isHammerModeActive;
     setIsHammerModeActive(next);
     setSelectedPeg(null);
-    setHintMove(null);
     setFeedbackMessage(
       next
         ? `Hammer ready: tap a peg to smash it. (${hammersAvailable} left)`
@@ -295,18 +305,42 @@ function Game({
     );
   };
 
+  // A paid hint stays highlighted until the board actually changes (a jump, hammer or undo), not on a stray tap.
+  useEffect(() => {
+    setHintMove(null);
+  }, [board]);
+
   const handleHint = () => {
     if (isGameWon || isGameLost || !currentLevelData) return;
     setIsHammerModeActive(false);
     setSelectedPeg(null);
+    if (hintMove) {
+      // the suggestion is still on the board: show it again, free
+      setFeedbackMessage("Hint: jump the highlighted peg into the highlighted hole.");
+      return;
+    }
+    if (hintsAvailable <= 0) {
+      setShowHintShop(true);
+      return;
+    }
     setFeedbackMessage("Thinking…");
     // let the "Thinking…" paint before the (rarely slow) solver runs
     setTimeout(() => {
       const res = getHint(currentLevelData, board);
       if (res.status === "ok") {
+        // a hint is only spent when it actually shows a move
+        if (!onConsumeHint()) {
+          setShowHintShop(true);
+          return;
+        }
+        const left = hintsAvailable - 1;
         setHintMove(res.move);
         setAssists((a) => a + 1);
-        setFeedbackMessage("Hint: jump the highlighted peg into the highlighted hole.");
+        setFeedbackMessage(
+          `Hint: jump the highlighted peg into the highlighted hole. ${
+            left > 0 ? `(${left} hint${left === 1 ? "" : "s"} left)` : "That was your last hint."
+          }`
+        );
         play("hint");
       } else {
         // off the planned line: say how far back the winning line is (it always exists, so this never fails on a fresh level)
@@ -453,6 +487,7 @@ function Game({
         canUndo={history.length > 0 && !isGameWon && !isGameLost}
         undoButtonText={undoButtonText}
         onHint={handleHint}
+        hintsAvailable={hintsAvailable}
         canHint={!isGameWon && !isGameLost}
         onNextLevel={handleNextLevel}
         canGoNext={isGameWon}
@@ -483,6 +518,23 @@ function Game({
             </div>
           </div>
         </div>
+      )}
+      {showHintShop && (
+        <ShopModal
+          icon="💡"
+          unit="hint"
+          have={hintsAvailable}
+          packs={HINT_PACKS}
+          outText="You've used all your hints. They don't refill between levels, so grab a pack to see the next winning move."
+          haveText="You have {have}. They're shared across every level and never refill on their own."
+          onBuy={(qty) => {
+            onPurchaseHints(qty);
+            setShowHintShop(false);
+            setFeedbackMessage(`+${qty} hints added! You now have ${hintsAvailable + qty}.`);
+            play("win");
+          }}
+          onClose={() => setShowHintShop(false)}
+        />
       )}
       {showPurchaseHammerModal && (
         <div className="modal-overlay" onClick={() => setShowPurchaseHammerModal(false)}>

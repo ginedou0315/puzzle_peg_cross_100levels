@@ -888,3 +888,24 @@ footer { color: var(--text-secondary-color); }
 @keyframes heart-beat { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.15); } 90% { transform: scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .lives-hearts .heart.on, .lives-button.empty { animation: none; } }
 .tier-7 { background: linear-gradient(135deg, #2b0a3d, #b5179e 55%, #ff7b00); color: #fff3c4; box-shadow: inset 0 0 0 2px #ffd23f, 0 0 10px rgba(255, 123, 0, 0.45); }
+
+/* --- hints: 3 for the whole game, then the hint shop --- */
+.game-controls button .hint-count {
+  margin-left: 8px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #fff;
+  color: #9a6a00;
+  font-weight: 800;
+  font-size: 0.85em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+.game-controls button.hint-empty { animation: hammer-nudge 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .game-controls button.hint-empty { animation: none; } }
